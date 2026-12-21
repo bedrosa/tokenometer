@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -25,10 +26,9 @@ var (
 	detalle             fyne.Window
 	contenidoModelos    = container.NewVBox()
 	contenidoCalendario = container.NewVBox()
-	periodo             = 7       // días que abarca la pestaña Modelos
-	medida              = "coste" // lo que mide el calendario: "coste" o "tokens"
-	mesVisto            time.Time // primer día del mes que muestra el calendario
-	diaElegido          string
+	periodo             = 7                            // días que abarca la pestaña Modelos
+	mesVisto            time.Time                      // primer día del mes que muestra el calendario
+	capaAviso           = container.NewWithoutLayout() // encima del calendario: el recuadro del día bajo el ratón
 )
 
 type usoModelo struct {
@@ -46,7 +46,6 @@ func abrirDetalle() {
 	detalle.Resize(fyne.NewSize(760*escala, 600*escala))
 	hoy := time.Now()
 	mesVisto = time.Date(hoy.Year(), hoy.Month(), 1, 0, 0, 0, 0, time.Local)
-	diaElegido = hoy.Format(formatoDia)
 	pintarModelos()
 	pintarCalendario()
 
@@ -182,13 +181,7 @@ func pintarCalendario() {
 		siguiente.Disable()
 	}
 	titulo := texto(tr(meses[mesVisto.Month()-1])+" "+fmt.Sprint(mesVisto.Year()), normal, 15, true)
-	selector := widget.NewRadioGroup([]string{tr("Coste"), tr("Tokens")}, elegirMedida)
-	selector.Horizontal = true
-	selector.Selected = tr("Coste")
-	if medida == "tokens" {
-		selector.Selected = tr("Tokens")
-	}
-	cabecera := container.NewHBox(anterior, container.NewCenter(titulo), siguiente, layout.NewSpacer(), selector)
+	cabecera := container.NewHBox(anterior, container.NewCenter(titulo), siguiente)
 
 	// Semanas de lunes a domingo.
 	var celdas []fyne.CanvasObject
@@ -214,37 +207,33 @@ func pintarCalendario() {
 		celdas = append(celdas, nuevaCasilla(fecha, d, fraccion))
 	}
 
+	capaAviso.Objects = nil
 	contenidoCalendario.Objects = []fyne.CanvasObject{
 		cabecera,
-		container.NewGridWithColumns(7, celdas...),
-		widget.NewSeparator(),
-		resumenDia(),
+		container.NewStack(container.NewGridWithColumns(7, celdas...), capaAviso),
 	}
 	contenidoCalendario.Refresh()
 }
 
-// Coste o tokens de un día, sumando las dos herramientas.
+// Coste de un día, sumando las dos herramientas: da el tamaño del círculo.
 func valorDia(dia string) float64 {
 	var total uso
 	for _, u := range usoDelDia(dia) {
 		total = total.mas(u)
 	}
-	if medida == "tokens" {
-		return float64(total.tokens())
-	}
 	return total.Dolares
 }
 
-// Lo gastado el día elegido, por herramienta y modelo.
-func resumenDia() fyne.CanvasObject {
+// Lo gastado un día, por herramienta y modelo.
+func resumenDia(dia string) fyne.CanvasObject {
 	normal := theme.Color(theme.ColorNameForeground)
 	gris := theme.Color(theme.ColorNamePlaceHolder)
-	fecha, _ := time.ParseInLocation(formatoDia, diaElegido, time.Local)
+	fecha, _ := time.ParseInLocation(formatoDia, dia, time.Local)
 	titulo := fmt.Sprintf("%s %d %s %d", tr(diasSemana[fecha.Weekday()]), fecha.Day(), tr(meses[fecha.Month()-1]), fecha.Year())
 	objetos := []fyne.CanvasObject{texto(titulo, normal, 14, true)}
 
 	var filas []usoModelo
-	for k, u := range usoDelDia(diaElegido) {
+	for k, u := range usoDelDia(dia) {
 		herramienta := "Claude"
 		if k.Herramienta == "codex" {
 			herramienta = "Codex"
@@ -276,15 +265,8 @@ func mesSiguiente() {
 	pintarCalendario()
 }
 
-func elegirMedida(opcion string) {
-	medida = "coste"
-	if opcion == tr("Tokens") {
-		medida = "tokens"
-	}
-	pintarCalendario()
-}
-
-// Un día del calendario: un círculo difuminado, mayor cuanto más se gastó, y el número del día.
+// Un día del calendario: un círculo difuminado, mayor cuanto más se gastó, y el número del día
+// (en negrita, hoy). Al pasar el ratón por encima se ve lo gastado ese día.
 type casilla struct {
 	widget.BaseWidget
 	fecha     string
@@ -295,7 +277,7 @@ func nuevaCasilla(fecha string, dia int, fraccion float64) *casilla {
 	azul := color.NRGBA{60, 130, 230, 255}
 	exterior := canvas.NewCircle(color.NRGBA{azul.R, azul.G, azul.B, 55})
 	interior := canvas.NewCircle(color.NRGBA{azul.R, azul.G, azul.B, 150})
-	numeroDia := texto(fmt.Sprint(dia), theme.Color(theme.ColorNameForeground), 13, fecha == diaElegido)
+	numeroDia := texto(fmt.Sprint(dia), theme.Color(theme.ColorNameForeground), 13, fecha == time.Now().Format(formatoDia))
 
 	c := &casilla{fecha: fecha, contenido: container.New(&burbuja{fraccion}, exterior, interior, numeroDia)}
 	c.ExtendBaseWidget(c)
@@ -306,9 +288,33 @@ func (c *casilla) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(c.contenido)
 }
 
-func (c *casilla) Tapped(_ *fyne.PointEvent) {
-	diaElegido = c.fecha
-	pintarCalendario()
+// Recuadro con lo gastado ese día, debajo de la casilla (encima si no cabe) y sin salirse por los lados.
+func (c *casilla) MouseIn(_ *desktop.MouseEvent) {
+	fondo := canvas.NewRectangle(theme.Color(theme.ColorNameOverlayBackground))
+	fondo.CornerRadius = 8 * escala
+	fondo.StrokeColor = theme.Color(theme.ColorNameSeparator)
+	fondo.StrokeWidth = 1
+	margen := layout.NewCustomPaddedLayout(8*escala, 8*escala, 12*escala, 12*escala)
+	aviso := container.NewStack(fondo, container.New(margen, resumenDia(c.fecha)))
+	tamano := aviso.MinSize()
+	aviso.Resize(tamano)
+
+	x := c.Position().X + (c.Size().Width-tamano.Width)/2
+	x = max(0, min(x, capaAviso.Size().Width-tamano.Width))
+	y := c.Position().Y + c.Size().Height
+	if y+tamano.Height > capaAviso.Size().Height {
+		y = c.Position().Y - tamano.Height
+	}
+	aviso.Move(fyne.NewPos(x, y))
+	capaAviso.Objects = []fyne.CanvasObject{aviso}
+	capaAviso.Refresh()
+}
+
+func (c *casilla) MouseMoved(_ *desktop.MouseEvent) {}
+
+func (c *casilla) MouseOut() {
+	capaAviso.Objects = nil
+	capaAviso.Refresh()
 }
 
 // Distribución de una casilla: el círculo exterior tiene un área proporcional a lo gastado,

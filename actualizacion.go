@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -36,6 +37,7 @@ var clienteWeb = &http.Client{Timeout: 2 * time.Minute}
 // Los datos enlazados (binding) se pueden cambiar desde la descarga, que va en segundo plano.
 var (
 	ventanaActualizacion fyne.Window
+	barraActualizacion   *widget.ProgressBar
 	pasoActualizacion    = binding.NewString()
 	avanceActualizacion  = binding.NewFloat()
 )
@@ -57,7 +59,8 @@ func alPulsarActualizacion() {
 	pasoActualizacion.Set(tr("Buscando una versión nueva..."))
 	avanceActualizacion.Set(0)
 	margen := layout.NewCustomPaddedLayout(16*escala, 16*escala, 20*escala, 20*escala)
-	contenido := container.NewVBox(widget.NewLabelWithData(pasoActualizacion), widget.NewProgressBarWithData(avanceActualizacion))
+	barraActualizacion = widget.NewProgressBarWithData(avanceActualizacion)
+	contenido := container.NewVBox(widget.NewLabelWithData(pasoActualizacion), barraActualizacion)
 	ventanaActualizacion.SetContent(container.New(margen, contenido))
 	ventanaActualizacion.Resize(fyne.NewSize(420*escala, contenido.MinSize().Height+32*escala))
 	ventanaActualizacion.CenterOnScreen()
@@ -68,6 +71,12 @@ func alPulsarActualizacion() {
 
 func ocultarActualizacion() {
 	ventanaActualizacion.Hide()
+}
+
+// Sin nada que descargar (ya al día) o con un error: queda solo el mensaje.
+func quitarBarra() {
+	barraActualizacion.Hide()
+	ventanaActualizacion.Resize(fyne.NewSize(420*escala, ventanaActualizacion.Content().MinSize().Height))
 }
 
 // Recibe lo que se va descargando del ejecutable y mueve la barra.
@@ -90,12 +99,14 @@ func buscarActualizacion() {
 		mensaje = tr("No se pudo actualizar:") + " " + err.Error()
 	}
 	pasoActualizacion.Set(mensaje)
-	if reiniciar {
-		time.Sleep(2 * time.Second) // que se llegue a leer antes de reiniciar
-		exe, _ := os.Executable()
-		exec.Command(exe).Start()
-		fyne.Do(fyne.CurrentApp().Quit)
+	if !reiniciar {
+		fyne.Do(quitarBarra)
+		return
 	}
+	time.Sleep(2 * time.Second) // que se llegue a leer antes de reiniciar
+	exe, _ := os.Executable()
+	exec.Command(exe).Start()
+	fyne.Do(fyne.CurrentApp().Quit)
 }
 
 func actualizarPrograma() (string, bool, error) {
@@ -106,7 +117,7 @@ func actualizarPrograma() (string, bool, error) {
 	if err := descargarJSON("https://api.github.com/repos/"+repositorio+"/releases/latest", &ultima); err != nil {
 		return "", false, err
 	}
-	if ultima.Version == version {
+	if !esMasNueva(ultima.Version, version) {
 		return tr("Ya tienes la última versión") + " (" + version + ").", false, nil
 	}
 
@@ -135,6 +146,14 @@ func actualizarPrograma() (string, bool, error) {
 		return "", false, err
 	}
 	return tr("Actualizado a") + " " + ultima.Version + ". " + tr("Reiniciando..."), true, nil
+}
+
+// Compara versiones como "v1.17.1" número a número: solo se actualiza a una más nueva.
+func esMasNueva(nueva, actual string) bool {
+	var a, b [3]int
+	fmt.Sscanf(nueva, "v%d.%d.%d", &a[0], &a[1], &a[2])
+	fmt.Sscanf(actual, "v%d.%d.%d", &b[0], &b[1], &b[2])
+	return slices.Compare(a[:], b[:]) > 0
 }
 
 func nombreEjecutable() string {
