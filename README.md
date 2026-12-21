@@ -4,8 +4,8 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
 ![Ventana del monitor junto a su icono en la bandeja de Windows](docs/ventana.png)
 
-- **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy y de los últimos 7 días. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Se cierra al hacer clic fuera. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
-- **Clic derecho:** Actualizar datos, Iniciar con el sistema, Buscar actualización y Salir.
+- **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy y de los últimos 7 días. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Lee los datos al abrirse y se cierra al hacer clic fuera; mientras no la abres, no consume nada. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
+- **Clic derecho:** Iniciar con el sistema, Buscar actualización y Salir.
 
 ## Instalar
 

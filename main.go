@@ -52,7 +52,6 @@ func main() {
 	salir := fyne.NewMenuItem("Salir", aplicacion.Quit)
 	salir.IsQuit = true
 	menu = fyne.NewMenu("tokens-monitor",
-		fyne.NewMenuItem("Actualizar datos", actualizar),
 		itemInicio,
 		fyne.NewMenuItemSeparator(),
 		itemVersion,
@@ -68,7 +67,7 @@ func main() {
 	aplicacion.Lifecycle().SetOnExitedForeground(ocultarVentana)
 	systray.SetOnTapped(alPulsarIcono)
 
-	go temporizador()
+	aplicacion.Lifecycle().SetOnStarted(alArrancar)
 	aplicacion.Run()
 }
 
@@ -100,19 +99,17 @@ func ocultarVentana() {
 	}
 }
 
-// Actualiza al arrancar y cada 30 segundos.
-func temporizador() {
-	for {
-		fyne.Do(actualizar)
-		time.Sleep(30 * time.Second)
-	}
+// La primera lectura es la más larga (8 días de ficheros): se hace al arrancar para que
+// el primer clic sea rápido. Después solo se lee al abrir la ventana, y solo lo nuevo.
+func alArrancar() {
+	systray.SetTooltip("tokens-monitor")
+	leerTodo()
 }
 
 func actualizar() {
 	leerTodo()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
 	ventana.SetContent(vista(cupos))
-	systray.SetTooltip("tokens-monitor")
 }
 
 func alternarInicio() {
