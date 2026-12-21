@@ -100,6 +100,8 @@ func actualizar() {
 	revisarCambio()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
 	ventana.SetContent(vista(cupos))
+	// Fyne agranda la ventana si el contenido crece, pero no la encoge: se ajusta al contenido.
+	ventana.Resize(ventana.Content().MinSize())
 }
 
 // Clic derecho: menú. Se rehace entero al cambiar una opción o el idioma.
