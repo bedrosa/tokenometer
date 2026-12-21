@@ -1,3 +1,5 @@
 *.exe
 /tokens-monitor
 /tokens-monitor-*
+*.viejo
+*.nuevo
