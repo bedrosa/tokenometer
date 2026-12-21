@@ -1,0 +1,221 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+type cupo struct {
+	porcentaje float64
+	reinicio   time.Time // cero si no hay dato
+}
+
+// Lo ya leído de cada fichero, para leer solo lo nuevo en cada pasada.
+type fichero struct {
+	posicion    int64
+	ultimoTotal int64 // Codex: para descartar eventos repetidos
+}
+
+var (
+	carpetaUsuario, _ = os.UserHomeDir()
+
+	ficheros     = map[string]*fichero{}
+	idsClaude    = map[string]bool{}
+	tokensClaude = map[string]int64{} // por día local, "2006-01-02"
+	tokensCodex  = map[string]int64{}
+
+	claude5h, claudeSemanal, codex5h, codexSemanal cupo
+	fechaCupoCodex                                 string
+)
+
+// Solo se declaran los campos que se usan: el resto de la línea, incluido
+// el texto de la conversación, no se guarda.
+type lineaClaude struct {
+	Timestamp string `json:"timestamp"`
+	RequestID string `json:"requestId"`
+	Message   struct {
+		ID    string `json:"id"`
+		Usage *struct {
+			Entrada      int64 `json:"input_tokens"`
+			CacheEscrita int64 `json:"cache_creation_input_tokens"`
+			CacheLeida   int64 `json:"cache_read_input_tokens"`
+			Salida       int64 `json:"output_tokens"`
+		} `json:"usage"`
+	} `json:"message"`
+}
+
+type lineaCodex struct {
+	Timestamp string `json:"timestamp"`
+	Payload   struct {
+		Type string `json:"type"`
+		Info *struct {
+			Total struct {
+				Tokens int64 `json:"total_tokens"`
+			} `json:"total_token_usage"`
+			Ultimo struct {
+				Entrada int64 `json:"input_tokens"` // incluye la caché
+				Salida  int64 `json:"output_tokens"`
+			} `json:"last_token_usage"`
+		} `json:"info"`
+		Limites *struct {
+			ID       string        `json:"limit_id"`
+			Primario *ventanaCodex `json:"primary"`
+			Semanal  *ventanaCodex `json:"secondary"`
+		} `json:"rate_limits"`
+	} `json:"payload"`
+}
+
+type ventanaCodex struct {
+	Porcentaje float64 `json:"used_percent"`
+	Reinicio   int64   `json:"resets_at"` // segundos epoch
+}
+
+// De ~/.claude.json solo se usa el cupo que Claude Code guarda ahí.
+type estadoClaude struct {
+	Cache struct {
+		Uso struct {
+			CincoHoras *ventanaClaude `json:"five_hour"`
+			Semanal    *ventanaClaude `json:"seven_day"`
+		} `json:"utilization"`
+	} `json:"cachedUsageUtilization"`
+}
+
+type ventanaClaude struct {
+	Porcentaje float64 `json:"utilization"`
+	Reinicio   string  `json:"resets_at"` // fecha ISO
+}
+
+func leerTodo() {
+	// Se miran 8 días para no perder el último cupo semanal de Codex.
+	limite := time.Now().AddDate(0, 0, -8)
+	leerCarpeta(filepath.Join(carpetaUsuario, ".claude", "projects"), limite, lineaDeClaude)
+	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)
+
+	datos, err := os.ReadFile(filepath.Join(carpetaUsuario, ".claude.json"))
+	var estado estadoClaude
+	if err == nil && json.Unmarshal(datos, &estado) == nil {
+		claude5h = cupoClaude(estado.Cache.Uso.CincoHoras)
+		claudeSemanal = cupoClaude(estado.Cache.Uso.Semanal)
+	}
+}
+
+func leerCarpeta(carpeta string, limite time.Time, procesar func([]byte, *fichero)) {
+	for _, ruta := range buscarJsonl(carpeta) {
+		info, err := os.Stat(ruta)
+		if err == nil && info.ModTime().After(limite) {
+			leerFichero(ruta, procesar)
+		}
+	}
+}
+
+// Devuelve los .jsonl de la carpeta y de sus subcarpetas.
+func buscarJsonl(carpeta string) []string {
+	var rutas []string
+	entradas, _ := os.ReadDir(carpeta)
+	for _, e := range entradas {
+		ruta := filepath.Join(carpeta, e.Name())
+		if e.IsDir() {
+			rutas = append(rutas, buscarJsonl(ruta)...)
+		} else if strings.HasSuffix(ruta, ".jsonl") {
+			rutas = append(rutas, ruta)
+		}
+	}
+	return rutas
+}
+
+// Lee lo escrito desde la última vez, hasta la última línea completa.
+func leerFichero(ruta string, procesar func([]byte, *fichero)) {
+	estado := ficheros[ruta]
+	if estado == nil {
+		estado = &fichero{ultimoTotal: -1}
+		ficheros[ruta] = estado
+	}
+
+	f, err := os.Open(ruta)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	f.Seek(estado.posicion, io.SeekStart)
+	datos, _ := io.ReadAll(f)
+
+	fin := bytes.LastIndexByte(datos, '\n')
+	if fin < 0 {
+		return
+	}
+	estado.posicion += int64(fin + 1)
+	for _, linea := range bytes.Split(datos[:fin], []byte("\n")) {
+		procesar(linea, estado)
+	}
+}
+
+func lineaDeClaude(linea []byte, _ *fichero) {
+	if !bytes.Contains(linea, []byte(`"usage"`)) {
+		return
+	}
+	var l lineaClaude
+	if json.Unmarshal(linea, &l) != nil || l.Message.Usage == nil {
+		return
+	}
+	// Una misma respuesta aparece en varias líneas con el mismo uso.
+	id := l.Message.ID + "|" + l.RequestID
+	if idsClaude[id] {
+		return
+	}
+	idsClaude[id] = true
+	u := l.Message.Usage
+	sumar(tokensClaude, l.Timestamp, u.Entrada+u.CacheEscrita+u.CacheLeida+u.Salida)
+}
+
+func lineaDeCodex(linea []byte, estado *fichero) {
+	if !bytes.Contains(linea, []byte(`"token_count"`)) {
+		return
+	}
+	var l lineaCodex
+	if json.Unmarshal(linea, &l) != nil || l.Payload.Type != "token_count" {
+		return
+	}
+
+	// El cupo se toma del evento más reciente de todos los ficheros.
+	limites := l.Payload.Limites
+	if limites != nil && limites.ID == "codex" && l.Timestamp > fechaCupoCodex {
+		fechaCupoCodex = l.Timestamp
+		codex5h = cupoCodex(limites.Primario)
+		codexSemanal = cupoCodex(limites.Semanal)
+	}
+
+	// Si el acumulado de la sesión no cambia, el evento está repetido.
+	info := l.Payload.Info
+	if info == nil || info.Total.Tokens == estado.ultimoTotal {
+		return
+	}
+	estado.ultimoTotal = info.Total.Tokens
+	sumar(tokensCodex, l.Timestamp, info.Ultimo.Entrada+info.Ultimo.Salida)
+}
+
+func cupoCodex(v *ventanaCodex) cupo {
+	if v == nil {
+		return cupo{}
+	}
+	return cupo{v.Porcentaje, time.Unix(v.Reinicio, 0)}
+}
+
+func cupoClaude(v *ventanaClaude) cupo {
+	if v == nil {
+		return cupo{}
+	}
+	reinicio, _ := time.Parse(time.RFC3339, v.Reinicio)
+	return cupo{v.Porcentaje, reinicio}
+}
+
+func sumar(tabla map[string]int64, marca string, tokens int64) {
+	t, err := time.Parse(time.RFC3339, marca)
+	if err == nil {
+		tabla[t.Local().Format("2006-01-02")] += tokens
+	}
+}

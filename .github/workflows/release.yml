@@ -1,0 +1,45 @@
+# Al subir una etiqueta v* (por ejemplo v1.0.0) crea la release y adjunta los ejecutables.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  crear:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  compilar:
+    needs: crear
+    strategy:
+      matrix:
+        include:
+          - { runner: windows-latest, goos: windows, goarch: amd64, cgo: 0, cc: "", flags: "-H windowsgui", fichero: tokens-monitor-windows.exe }
+          - { runner: macos-latest, goos: darwin, goarch: arm64, cgo: 1, cc: "clang", flags: "", fichero: tokens-monitor-macos-arm64 }
+          - { runner: macos-latest, goos: darwin, goarch: amd64, cgo: 1, cc: "clang -arch x86_64", flags: "", fichero: tokens-monitor-macos-intel }
+          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cgo: 0, cc: "", flags: "", fichero: tokens-monitor-linux }
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - run: go build -trimpath -ldflags "-s -w ${{ matrix.flags }}" -o ${{ matrix.fichero }} .
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: ${{ matrix.cgo }}
+          CC: ${{ matrix.cc }}
+      - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.fichero }}
+        env:
+          GH_TOKEN: ${{ github.token }}
