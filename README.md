@@ -2,9 +2,17 @@
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
+- **Ratón encima:**
+
+  ```
+  ███░░░░░ Claude 5h 34% 14:10
+  ██████░░ Claude 7d 81% mar 17:00
+  ██░░░░░░ Codex 5h 23% 14:07
+  ██░░░░░░ Codex 7d 19% dom 23:32
+  ```
+
 - **Icono:** color del cupo más alto. Azul hasta el 50 %, naranja hasta el 80 %, rojo a partir de ahí.
-- **Clic izquierdo:** página con cuatro barras (Claude y Codex, 5 horas y semanal) y la hora de reinicio.
-- **Clic derecho:** menú. **Ratón encima:** tokens de hoy.
+- **Clic:** menú con los tokens de hoy.
 
 ## Instalar
 

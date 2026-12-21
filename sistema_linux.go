@@ -2,14 +2,8 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 )
-
-// Abre el fichero con el programa predeterminado (el navegador para .html).
-func abrir(ruta string) {
-	exec.Command("xdg-open", ruta).Start()
-}
 
 // Arranque con Linux: entrada de autostart del escritorio (XDG).
 var ficheroInicio = filepath.Join(carpetaUsuario, ".config", "autostart", "tokens-monitor.desktop")

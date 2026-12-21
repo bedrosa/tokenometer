@@ -3,14 +3,8 @@ package main
 import (
 	"html"
 	"os"
-	"os/exec"
 	"path/filepath"
 )
-
-// Abre el fichero con el programa predeterminado (el navegador para .html).
-func abrir(ruta string) {
-	exec.Command("open", ruta).Start()
-}
 
 // Arranque con macOS: un LaunchAgent del usuario.
 var ficheroInicio = filepath.Join(carpetaUsuario, "Library", "LaunchAgents", "tokens-monitor.plist")
