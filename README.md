@@ -36,7 +36,7 @@ No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el 
 - `~/.claude/projects` y `~/.codex/sessions`: tokens, y cupo de Codex.
 - `~/.claude.json`: cupo de Claude. Solo existe con suscripción y se actualiza cuando Claude Code lo consulta.
 
-El coste es una estimación con los precios públicos de la API de cada modelo (en [precios.go](precios.go), con su fecha) y el cambio dólar-euro de referencia del Banco Central Europeo. Los modelos sin precio público, como `codex-auto-review`, no se cuentan.
+El coste es una estimación con los precios públicos de la API de cada modelo (en [precios.go](precios.go), con su fecha) y el cambio dólar-euro de referencia del Banco Central Europeo. Los modelos que no están en `precios.go`, como `codex-auto-review`, que no tiene precio público, no se cuentan, y la ventana lo indica. Cada lunes una [action](.github/workflows/precios.yml) compara `precios.go` con las páginas oficiales y abre un issue si algún precio ha cambiado.
 
 No lee credenciales. Se conecta a la red solo para dos cosas: descargar una vez al día el [cambio del BCE](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) (sin conexión usa el último guardado, y si nunca lo ha tenido muestra el coste en dólares), y al pulsar **Buscar actualización**, que consulta la última release de este repositorio y, si hay una nueva, descarga el ejecutable, comprueba su SHA-256 y se reinicia con él.
 

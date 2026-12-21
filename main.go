@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"image/color"
 	"image/png"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -171,6 +173,10 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 	tabla := append(append(cabecera, filaHoy...), filaSemana...)
 	contenido.Add(widget.NewSeparator())
 	contenido.Add(container.NewGridWithColumns(len(cabecera), tabla...))
+	if len(modelosSinPrecio) > 0 {
+		sinPrecio := strings.Join(slices.Sorted(maps.Keys(modelosSinPrecio)), ", ")
+		contenido.Add(texto(tr("Sin precio, no cuenta en el coste:")+" "+sinPrecio, gris, 11, false))
+	}
 	return container.New(margen, contenido)
 }
 
