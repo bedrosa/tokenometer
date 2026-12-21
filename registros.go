@@ -1,5 +1,7 @@
 package main
 
+// Lectura de los registros locales de Claude Code y Codex.
+
 import (
 	"bytes"
 	"encoding/json"

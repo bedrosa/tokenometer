@@ -37,12 +37,15 @@ jobs:
           go-version-file: go.mod
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
-      - run: go build -trimpath -ldflags "-s -w ${{ matrix.flags }}" -o ${{ matrix.fichero }} .
+      # Versión y repositorio quedan dentro del ejecutable para "Buscar actualización".
+      - run: go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.repositorio=$GITHUB_REPOSITORY ${{ matrix.flags }}" -o ${{ matrix.fichero }} .
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: 1
           CC: ${{ matrix.cc }}
-      - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.fichero }}
+      # Suma SHA-256 que el programa comprueba antes de sustituirse.
+      - run: (sha256sum ${{ matrix.fichero }} || shasum -a 256 ${{ matrix.fichero }}) > ${{ matrix.fichero }}.sha256
+      - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.fichero }} ${{ matrix.fichero }}.sha256
         env:
           GH_TOKEN: ${{ github.token }}

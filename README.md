@@ -4,7 +4,7 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
 - **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy. Se cierra al hacer clic fuera. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
 - **Icono:** color del cupo más alto.
-- **Clic derecho:** Actualizar, Iniciar con el sistema y Salir.
+- **Clic derecho:** Actualizar datos, Iniciar con el sistema, Buscar actualización y Salir.
 
 ## Instalar
 
@@ -28,7 +28,7 @@ No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el 
 - `~/.claude/projects` y `~/.codex/sessions`: tokens, y cupo de Codex.
 - `~/.claude.json`: cupo de Claude. Solo existe con suscripción y se actualiza cuando Claude Code lo consulta.
 
-No usa la red ni lee credenciales.
+No lee credenciales. Solo se conecta a la red al pulsar **Buscar actualización**: consulta la última release de este repositorio y, si hay una nueva, descarga el ejecutable, comprueba su SHA-256 y se reinicia con él.
 
 ## Compilar
 

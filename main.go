@@ -1,5 +1,6 @@
 // Monitor del cupo y los tokens de Claude Code y Codex en la bandeja del sistema.
-// Solo lee ficheros locales: sin red y sin credenciales.
+// Solo lee ficheros locales y no usa credenciales. Solo se conecta a la red al
+// pulsar "Buscar actualización" (ver actualizacion.go).
 package main
 
 import (
@@ -37,15 +38,25 @@ var (
 )
 
 func main() {
+	borrarVersionVieja()
 	aplicacion = app.NewWithID("tokens-monitor")
 	bandeja = aplicacion.(desktop.App)
 
 	// Clic derecho: menú.
 	itemInicio = fyne.NewMenuItem("Iniciar con el sistema", alternarInicio)
 	itemInicio.Checked = inicioActivado()
+	itemVersion := fyne.NewMenuItem("Versión "+version, nil)
+	itemVersion.Disabled = true
 	salir := fyne.NewMenuItem("Salir", aplicacion.Quit)
 	salir.IsQuit = true
-	menu = fyne.NewMenu("tokens-monitor", fyne.NewMenuItem("Actualizar", actualizar), itemInicio, salir)
+	menu = fyne.NewMenu("tokens-monitor",
+		fyne.NewMenuItem("Actualizar datos", actualizar),
+		itemInicio,
+		fyne.NewMenuItemSeparator(),
+		itemVersion,
+		fyne.NewMenuItem("Buscar actualización", alPulsarActualizacion),
+		fyne.NewMenuItemSeparator(),
+		salir)
 	bandeja.SetSystemTrayMenu(menu)
 
 	// Clic izquierdo: abre y cierra la ventana con el resumen.
