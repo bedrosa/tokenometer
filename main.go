@@ -160,10 +160,10 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 	}
 
 	contenido := container.NewVBox()
-	// Tokens gastados en este equipo: hoy y en los últimos 7 días, una columna por herramienta.
+	// Tokens gastados en este equipo: hoy y en la semana del cupo, una columna por herramienta.
 	cabecera := []fyne.CanvasObject{texto(tr("Tokens"), gris, 12, false)}
 	filaHoy := []fyne.CanvasObject{texto(tr("Hoy"), normal, 13, false)}
-	filaSemana := []fyne.CanvasObject{texto(tr("Últimos 7 días"), normal, 13, false)}
+	filaSemana := []fyne.CanvasObject{texto(tr("Esta semana"), normal, 13, false)}
 
 	if hayClaude {
 		contenido.Add(texto("Claude", normal, 15, true))
@@ -172,7 +172,7 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		contenido.Add(hueco(10))
 		cabecera = append(cabecera, numero("Claude", gris))
 		filaHoy = append(filaHoy, celda(usoDesde("claude", haceDias(1))))
-		filaSemana = append(filaSemana, celda(usoDesde("claude", haceDias(7))))
+		filaSemana = append(filaSemana, celda(usoDesde("claude", inicioSemana(cupos[1]))))
 	}
 	if hayCodex {
 		contenido.Add(texto("Codex", normal, 15, true))
@@ -181,7 +181,7 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		contenido.Add(hueco(10))
 		cabecera = append(cabecera, numero("Codex", gris))
 		filaHoy = append(filaHoy, celda(usoDesde("codex", haceDias(1))))
-		filaSemana = append(filaSemana, celda(usoDesde("codex", haceDias(7))))
+		filaSemana = append(filaSemana, celda(usoDesde("codex", inicioSemana(cupos[3]))))
 	}
 
 	// Botón de actualizar arriba a la derecha, en la fila del primer título.
@@ -287,6 +287,20 @@ func describir(c cupo) string {
 		hora = tr(diasSemana[r.Weekday()]) + " " + hora
 	}
 	return tr("reinicio") + " " + hora
+}
+
+// Primer día de la semana del cupo: 7 días antes del próximo reinicio, o el día del último
+// reinicio si ya pasó. Va por días enteros: incluye el día en que empezó la semana completo.
+// Sin dato del cupo, los últimos 7 días.
+func inicioSemana(c cupo) string {
+	if c.reinicio.IsZero() {
+		return haceDias(7)
+	}
+	inicio := c.reinicio.AddDate(0, 0, -7)
+	if time.Now().After(c.reinicio) {
+		inicio = c.reinicio
+	}
+	return inicio.Local().Format(formatoDia)
 }
 
 func colorDe(p float64) color.RGBA {

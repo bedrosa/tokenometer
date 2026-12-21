@@ -25,6 +25,7 @@ var ingles = map[string]string{
 	"Tokens":         "Tokens",
 	"Hoy":            "Today",
 	"Últimos 7 días": "Last 7 days",
+	"Esta semana":    "This week",
 	"5 horas":        "5 hours",
 	"usado":          "used",
 	"Semanal":        "Weekly",
