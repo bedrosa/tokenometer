@@ -2,7 +2,9 @@
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
-Cuatro barras, de arriba abajo: Claude 5 horas, Claude semanal, Codex 5 horas, Codex semanal. Azul hasta el 50 %, naranja hasta el 80 %, rojo a partir de ahí. Al hacer clic se ven los porcentajes y la hora de reinicio; al pasar el ratón, los tokens de hoy.
+- **Icono:** color del cupo más alto. Azul hasta el 50 %, naranja hasta el 80 %, rojo a partir de ahí.
+- **Clic izquierdo:** página con cuatro barras (Claude y Codex, 5 horas y semanal) y la hora de reinicio.
+- **Clic derecho:** menú. **Ratón encima:** tokens de hoy.
 
 ## Instalar
 
@@ -19,7 +21,7 @@ Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo 
 
   En Linux el escritorio tiene que mostrar iconos de bandeja (en GNOME, con la extensión AppIndicator).
 
-No hay que iniciar sesión ni configurar nada: lee los ficheros que Claude Code y Codex ya guardan en tu equipo al usarlos, desde cualquier terminal o editor.
+No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el programa lo lee de los ficheros que Claude Code y Codex guardan en el equipo al usarlos, desde la terminal o desde cualquier editor. Basta con tenerlos instalados y usarlos con tu suscripción.
 
 ## Qué lee
 

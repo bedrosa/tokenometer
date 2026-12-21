@@ -2,9 +2,15 @@ package main
 
 import (
 	"os"
+	"os/exec"
 
 	"golang.org/x/sys/windows/registry"
 )
+
+// Abre el fichero con el programa predeterminado (el navegador para .html).
+func abrir(ruta string) {
+	exec.Command("rundll32", "url.dll,FileProtocolHandler", ruta).Start()
+}
 
 // Arranque con Windows: valor en HKCU\...\Run.
 const claveInicio = `Software\Microsoft\Windows\CurrentVersion\Run`

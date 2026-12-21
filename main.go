@@ -9,6 +9,9 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"math"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -19,31 +22,40 @@ import (
 var nombres = [4]string{"Claude 5 horas", "Claude semanal", "Codex 5 horas", "Codex semanal"}
 var diasSemana = [7]string{"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}
 
+// Página con las barras; se reescribe en cada actualización y el navegador la recarga sola.
+var rutaPagina string
+
 func main() {
 	systray.Run(alArrancar, nil)
 }
 
 func alArrancar() {
-	var lineas [4]*systray.MenuItem
-	for i := range lineas {
-		lineas[i] = systray.AddMenuItem(nombres[i], "")
-		lineas[i].Disable()
-	}
-	systray.AddSeparator()
+	cache, _ := os.UserCacheDir()
+	rutaPagina = filepath.Join(cache, "tokens-monitor", "cupo.html")
+	os.MkdirAll(filepath.Dir(rutaPagina), 0755)
+
+	systray.SetOnTapped(abrirPagina) // clic izquierdo: barras; clic derecho: menú
+	ver := systray.AddMenuItem("Ver cupo", "")
 	actualizar := systray.AddMenuItem("Actualizar", "")
 	inicio := systray.AddMenuItemCheckbox("Iniciar con el sistema", "", inicioActivado())
 	salir := systray.AddMenuItem("Salir", "")
-	go bucle(lineas, actualizar, inicio, salir)
+	go bucle(ver, actualizar, inicio, salir)
+}
+
+func abrirPagina() {
+	abrir(rutaPagina)
 }
 
 // Actualiza cada 30 segundos y atiende el menú.
-func bucle(lineas [4]*systray.MenuItem, actualizar, inicio, salir *systray.MenuItem) {
+func bucle(ver, actualizar, inicio, salir *systray.MenuItem) {
 	temporizador := time.NewTicker(30 * time.Second)
 	for {
-		mostrar(lineas)
+		mostrar()
 		select {
 		case <-temporizador.C:
 		case <-actualizar.ClickedCh:
+		case <-ver.ClickedCh:
+			abrirPagina()
 		case <-inicio.ClickedCh:
 			cambiarInicio(!inicio.Checked())
 			if inicioActivado() {
@@ -58,12 +70,10 @@ func bucle(lineas [4]*systray.MenuItem, actualizar, inicio, salir *systray.MenuI
 	}
 }
 
-func mostrar(lineas [4]*systray.MenuItem) {
+func mostrar() {
 	leerTodo()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
-	for i, c := range cupos {
-		lineas[i].SetTitle(nombres[i] + ": " + describir(c))
-	}
+	os.WriteFile(rutaPagina, []byte(pagina(cupos)), 0644)
 	systray.SetIcon(icono(cupos))
 	hoy := time.Now().Format("2006-01-02")
 	systray.SetTooltip("Claude hoy " + abreviar(tokensClaude[hoy]) + " | Codex hoy " + abreviar(tokensCodex[hoy]))
@@ -85,31 +95,68 @@ func describir(c cupo) string {
 		return "reiniciado"
 	}
 	r := c.reinicio.Local()
-	return fmt.Sprintf("%.0f%%, reinicio %s %s", c.actual(), diasSemana[r.Weekday()], r.Format("2/01 15:04"))
+	return fmt.Sprintf("%.0f%% · reinicio %s %s", c.actual(), diasSemana[r.Weekday()], r.Format("2/01 15:04"))
 }
 
-// Dibuja las cuatro barras, de arriba abajo en el orden de nombres.
-func icono(cupos [4]cupo) []byte {
-	gris := color.RGBA{128, 128, 128, 255}
-	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+func colorDe(p float64) color.RGBA {
+	if p >= 80 {
+		return color.RGBA{225, 60, 60, 255} // rojo del 80 % al 100 %
+	}
+	if p >= 50 {
+		return color.RGBA{240, 150, 40, 255} // naranja del 50 % al 80 %
+	}
+	return color.RGBA{60, 130, 230, 255} // azul hasta el 50 %
+}
+
+const plantilla = `<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="30">
+<title>Cupo de Claude y Codex</title>
+<style>
+body { background: #202020; color: #eee; font: 15px system-ui, "Segoe UI", sans-serif; margin: 0; }
+main { width: 400px; margin: 48px auto; }
+.fila { display: flex; justify-content: space-between; margin-top: 20px; }
+.dato { color: #aaa; }
+.barra { height: 12px; background: #464646; margin-top: 6px; border-radius: 3px; overflow: hidden; }
+.barra div { height: 100%%; }
+</style>
+</head>
+<body><main>%s</main></body>
+</html>
+`
+
+func pagina(cupos [4]cupo) string {
+	var filas strings.Builder
 	for i, c := range cupos {
-		p := c.actual()
-		relleno := color.RGBA{60, 130, 230, 255} // azul hasta el 50 %
-		if p >= 50 {
-			relleno = color.RGBA{240, 150, 40, 255} // naranja del 50 % al 80 %
+		r := colorDe(c.actual())
+		fmt.Fprintf(&filas, `<div class="fila"><span>%s</span><span class="dato">%s</span></div>`, nombres[i], describir(c))
+		fmt.Fprintf(&filas, `<div class="barra"><div style="width: %.0f%%; background: #%02x%02x%02x"></div></div>`, c.actual(), r.R, r.G, r.B)
+		filas.WriteString("\n")
+	}
+	return fmt.Sprintf(plantilla, filas.String())
+}
+
+// Círculo del color del cupo más alto; gris si no hay ningún dato.
+func icono(cupos [4]cupo) []byte {
+	relleno := color.RGBA{128, 128, 128, 255}
+	maximo := -1.0
+	for _, c := range cupos {
+		if !c.reinicio.IsZero() && c.actual() > maximo {
+			maximo = c.actual()
+			relleno = colorDe(maximo)
 		}
-		if p >= 80 {
-			relleno = color.RGBA{225, 60, 60, 255} // rojo del 80 % al 100 %
-		}
-		lleno := int(32 * p / 100)
-		for y := i*8 + 1; y < i*8+7; y++ {
-			for x := 0; x < 32; x++ {
-				if x < lleno {
-					img.Set(x, y, relleno)
-				} else {
-					img.Set(x, y, gris)
-				}
-			}
+	}
+
+	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 32; x++ {
+			// Borde suavizado: opacidad según lo cerca que está el píxel del radio.
+			distancia := math.Hypot(float64(x)-15.5, float64(y)-15.5)
+			opacidad := math.Max(0, math.Min(1, 14.5-distancia))
+			a := uint8(255 * opacidad)
+			img.Set(x, y, color.RGBA{uint8(float64(relleno.R) * opacidad), uint8(float64(relleno.G) * opacidad), uint8(float64(relleno.B) * opacidad), a})
 		}
 	}
 
