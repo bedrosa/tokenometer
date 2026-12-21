@@ -6,10 +6,9 @@ package main
 import (
 	"bytes"
 	"fmt"
-	"image"
 	"image/color"
 	"image/png"
-	"math"
+	"os"
 	"strings"
 	"time"
 
@@ -19,6 +18,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/driver/software"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
@@ -39,7 +39,9 @@ var (
 
 func main() {
 	borrarVersionVieja()
+	os.Setenv("FYNE_SCALE", "0.77") // ventana algo más pequeña que el tamaño estándar de Fyne
 	aplicacion = app.NewWithID("tokens-monitor")
+	aplicacion.SetIcon(icono()) // también lo usa la bandeja
 	bandeja = aplicacion.(desktop.App)
 
 	// Clic derecho: menú.
@@ -110,7 +112,6 @@ func actualizar() {
 	leerTodo()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
 	ventana.SetContent(vista(cupos))
-	bandeja.SetSystemTrayIcon(fyne.NewStaticResource("icono.png", icono(cupos)))
 	systray.SetTooltip("tokens-monitor")
 }
 
@@ -248,29 +249,22 @@ func colorDe(p float64) color.RGBA {
 	return color.RGBA{60, 130, 230, 255} // azul hasta el 50 %
 }
 
-// Círculo del color del cupo más alto; gris si no hay ningún dato.
-func icono(cupos [4]cupo) []byte {
-	relleno := color.RGBA{128, 128, 128, 255}
-	maximo := -1.0
-	for _, c := range cupos {
-		if !c.reinicio.IsZero() && c.actual() > maximo {
-			maximo = c.actual()
-			relleno = colorDe(maximo)
-		}
-	}
+// Icono: "TM" en blanco sobre un círculo negro, a 32 píxeles, el tamaño que carga Windows.
+// Se dibuja con el propio motor de Fyne para que el texto salga suavizado.
+func icono() fyne.Resource {
+	circulo := canvas.NewCircle(color.Black)
+	letras := canvas.NewText("TM", color.White)
+	letras.TextStyle.Bold = true
+	letras.TextSize = 15
 
-	img := image.NewRGBA(image.Rect(0, 0, 32, 32))
-	for y := 0; y < 32; y++ {
-		for x := 0; x < 32; x++ {
-			// Borde suavizado: opacidad según lo cerca que está el píxel del radio.
-			distancia := math.Hypot(float64(x)-15.5, float64(y)-15.5)
-			o := math.Max(0, math.Min(1, 14.5-distancia))
-			img.Set(x, y, color.RGBA{uint8(float64(relleno.R) * o), uint8(float64(relleno.G) * o), uint8(float64(relleno.B) * o), uint8(255 * o)})
-		}
-	}
+	lienzo := software.NewTransparentCanvas()
+	lienzo.SetPadded(false)
+	lienzo.SetContent(container.NewStack(circulo, container.NewCenter(letras)))
+	lienzo.Resize(fyne.NewSquareSize(32))
+
 	var imagen bytes.Buffer
-	png.Encode(&imagen, img)
-	return imagen.Bytes()
+	png.Encode(&imagen, lienzo.Capture())
+	return fyne.NewStaticResource("icono.png", imagen.Bytes())
 }
 
 func abreviar(n int64) string {
