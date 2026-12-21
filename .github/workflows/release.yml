@@ -1,4 +1,5 @@
-# Al subir una etiqueta v* (por ejemplo v1.0.0) crea la release y adjunta los ejecutables.
+# Al subir una etiqueta v* (por ejemplo v1.0.0) crea la release como borrador, adjunta los ejecutables
+# y solo la publica cuando están los cuatro, para que "Buscar actualización" nunca vea una a medias.
 name: release
 
 on:
@@ -13,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Al relanzar (GitHub cancela a veces las de Mac por falta de máquinas) la release ya existe.
-      - run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes ""
+      - run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "" --draft
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -23,10 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", binario: tokens-monitor-windows.exe, fichero: tokens-monitor-windows.exe }
-          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-arm64.zip }
-          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-intel.zip }
-          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", binario: tokens-monitor-linux, fichero: tokens-monitor-linux }
+          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", binario: tokens-monitor-windows.exe, fichero: tokens-monitor-windows.exe, arrancar: "" }
+          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-arm64.zip, arrancar: "tokens-monitor.app/Contents/MacOS/tokens-monitor" }
+          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-intel.zip, arrancar: "tokens-monitor.app/Contents/MacOS/tokens-monitor" }
+          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", binario: tokens-monitor-linux, fichero: tokens-monitor-linux, arrancar: "xvfb-run -a dbus-run-session ./tokens-monitor-linux" }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -37,7 +38,7 @@ jobs:
         with:
           go-version-file: go.mod
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
+        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols xvfb
       # Versión y repositorio quedan dentro del ejecutable para "Buscar actualización".
       - run: go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.repositorio=$GITHUB_REPOSITORY ${{ matrix.flags }}" -o ${{ matrix.binario }} .
         env:
@@ -54,8 +55,24 @@ jobs:
           cp macos/Info.plist tokens-monitor.app/Contents/
           codesign --force --deep --sign - tokens-monitor.app
           ditto -c -k --keepParent tokens-monitor.app ${{ matrix.fichero }}
+      # Comprueba que el programa arranca y sigue abierto a los 15 segundos. En Windows se prueba
+      # a mano, y las máquinas de GitHub con Windows no tienen OpenGL para abrirlo.
+      - if: matrix.arrancar != ''
+        run: |
+          ${{ matrix.arrancar }} &
+          sleep 15
+          kill -0 $!
       # Suma SHA-256 que el programa comprueba antes de sustituirse.
       - run: (sha256sum ${{ matrix.fichero }} || shasum -a 256 ${{ matrix.fichero }}) > ${{ matrix.fichero }}.sha256
       - run: gh release upload --clobber "$GITHUB_REF_NAME" ${{ matrix.fichero }} ${{ matrix.fichero }}.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Solo se ejecuta si las cuatro compilaciones han ido bien; al relanzar las fallidas, se relanza también.
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
         env:
           GH_TOKEN: ${{ github.token }}
