@@ -98,6 +98,10 @@ func actualizar() {
 	borrarVersionVieja() // al arrancar tras actualizarse, la anterior aún se estaba cerrando
 	leerTodo()
 	revisarCambio()
+	pintar()
+}
+
+func pintar() {
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
 	ventana.SetContent(vista(cupos))
 	// Fyne agranda la ventana si el contenido crece, pero no la encoge: se ajusta al contenido.
@@ -180,6 +184,11 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		filaSemana = append(filaSemana, celda(usoDesde("codex", haceDias(7))))
 	}
 
+	// Botón de actualizar arriba a la derecha, en la fila del primer título.
+	recargar := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), actualizar)
+	recargar.Importance = widget.LowImportance
+	contenido.Objects[0] = container.NewBorder(nil, nil, contenido.Objects[0], recargar)
+
 	tabla := append(append(cabecera, filaHoy...), filaSemana...)
 	contenido.Add(widget.NewSeparator())
 	contenido.Add(container.NewGridWithColumns(len(cabecera), tabla...))
@@ -219,9 +228,10 @@ func hueco(alto float32) fyne.CanvasObject {
 }
 
 // Nombre a la izquierda; reinicio y porcentaje a la derecha; debajo, la barra.
+// Si la ventana ya se reinició, el porcentaje es 0 hasta que la herramienta vuelva a usarse.
 func fila(nombre string, c cupo) fyne.CanvasObject {
 	porcentaje := ""
-	if time.Now().Before(c.reinicio) {
+	if !c.reinicio.IsZero() {
 		porcentaje = fmt.Sprintf("%.0f%% %s", c.actual(), tr("usado"))
 	}
 	derecha := container.NewHBox(
@@ -269,7 +279,7 @@ func describir(c cupo) string {
 		return tr("sin dato")
 	}
 	if time.Now().After(c.reinicio) {
-		return tr("reiniciado")
+		return "" // ya se reinició: solo se ve el 0 %
 	}
 	r := c.reinicio.Local()
 	hora := r.Format("15:04")

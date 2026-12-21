@@ -29,7 +29,6 @@ var ingles = map[string]string{
 	"usado":          "used",
 	"Semanal":        "Weekly",
 	"sin dato":       "no data",
-	"reiniciado":     "reset",
 	"reinicio":       "resets",
 	"Ver detalle":    "Details",
 	// Detalle

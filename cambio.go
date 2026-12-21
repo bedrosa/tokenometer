@@ -56,4 +56,7 @@ func guardarCambio() {
 	dolaresPorEuro = cambioNuevo
 	aplicacion.Preferences().SetFloat("dolaresPorEuro", cambioNuevo)
 	aplicacion.Preferences().SetInt("cambioConsultado", int(time.Now().Unix()))
+	if visible {
+		pintar() // la primera vez llega con la ventana ya abierta: pasar el coste a euros
+	}
 }
