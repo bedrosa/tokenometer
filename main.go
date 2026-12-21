@@ -4,73 +4,165 @@ package main
 
 import (
 	"bytes"
-	"encoding/binary"
 	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"math"
-	"runtime"
 	"strings"
 	"time"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/app"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
 	"fyne.io/systray"
 )
 
-// Nombres cortos: el texto al pasar el ratón admite como mucho 127 caracteres en Windows.
-var nombres = [4]string{"Claude 5h", "Claude 7d", "Codex 5h", "Codex 7d"}
 var diasSemana = [7]string{"dom", "lun", "mar", "mié", "jue", "vie", "sáb"}
 
+var (
+	aplicacion fyne.App
+	bandeja    desktop.App
+	ventana    fyne.Window
+	menu       *fyne.Menu
+	itemInicio *fyne.MenuItem
+	visible    bool
+)
+
 func main() {
-	systray.Run(alArrancar, nil)
+	aplicacion = app.NewWithID("tokens-monitor")
+	bandeja = aplicacion.(desktop.App)
+
+	// Clic derecho: menú.
+	itemInicio = fyne.NewMenuItem("Iniciar con el sistema", alternarInicio)
+	itemInicio.Checked = inicioActivado()
+	salir := fyne.NewMenuItem("Salir", aplicacion.Quit)
+	salir.IsQuit = true
+	menu = fyne.NewMenu("tokens-monitor", fyne.NewMenuItem("Actualizar", actualizar), itemInicio, salir)
+	bandeja.SetSystemTrayMenu(menu)
+
+	// Clic izquierdo: abre y cierra la ventana con el resumen.
+	ventana = aplicacion.Driver().(desktop.Driver).CreateSplashWindow()
+	systray.SetOnTapped(alPulsarIcono)
+
+	go temporizador()
+	aplicacion.Run()
 }
 
-func alArrancar() {
-	tokens := systray.AddMenuItem("", "")
-	tokens.Disable()
-	systray.AddSeparator()
-	actualizar := systray.AddMenuItem("Actualizar", "")
-	inicio := systray.AddMenuItemCheckbox("Iniciar con el sistema", "", inicioActivado())
-	salir := systray.AddMenuItem("Salir", "")
-	go bucle(tokens, actualizar, inicio, salir)
+func alPulsarIcono() {
+	fyne.Do(alternarVentana)
 }
 
-// Actualiza cada 30 segundos y atiende el menú.
-func bucle(tokens, actualizar, inicio, salir *systray.MenuItem) {
-	temporizador := time.NewTicker(30 * time.Second)
+func alternarVentana() {
+	if visible {
+		ventana.Hide()
+	} else {
+		actualizar()
+		ventana.Show()
+		ventana.(driver.NativeWindow).RunNative(redondear) // solo funciona con la ventana ya mostrada
+	}
+	visible = !visible
+}
+
+// Actualiza al arrancar y cada 30 segundos.
+func temporizador() {
 	for {
-		mostrar(tokens)
-		select {
-		case <-temporizador.C:
-		case <-actualizar.ClickedCh:
-		case <-inicio.ClickedCh:
-			cambiarInicio(!inicio.Checked())
-			if inicioActivado() {
-				inicio.Check()
-			} else {
-				inicio.Uncheck()
-			}
-		case <-salir.ClickedCh:
-			systray.Quit()
-			return
-		}
+		fyne.Do(actualizar)
+		time.Sleep(30 * time.Second)
 	}
 }
 
-func mostrar(tokens *systray.MenuItem) {
+func actualizar() {
 	leerTodo()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
-
-	var lineas []string
-	for i, c := range cupos {
-		lineas = append(lineas, barra(c)+" "+nombres[i]+" "+describir(c))
-	}
-	systray.SetTooltip(strings.Join(lineas, "\n"))
-	systray.SetIcon(icono(cupos))
-
-	hoy := time.Now().Format("2006-01-02")
-	tokens.SetTitle("Tokens hoy: Claude " + abreviar(tokensClaude[hoy]) + ", Codex " + abreviar(tokensCodex[hoy]))
+	ventana.SetContent(vista(cupos))
+	ventana.CenterOnScreen()
+	bandeja.SetSystemTrayIcon(fyne.NewStaticResource("icono.png", icono(cupos)))
+	systray.SetTooltip("tokens-monitor")
 }
+
+func alternarInicio() {
+	cambiarInicio(!inicioActivado())
+	itemInicio.Checked = inicioActivado()
+	bandeja.SetSystemTrayMenu(menu)
+}
+
+// ---- Ventana ----
+
+func vista(cupos [4]cupo) fyne.CanvasObject {
+	hoy := time.Now().Format("2006-01-02")
+	tokens := "Tokens hoy  ·  Claude " + abreviar(tokensClaude[hoy]) + "  ·  Codex " + abreviar(tokensCodex[hoy])
+
+	return container.New(layout.NewCustomPaddedLayout(18, 16, 22, 22), container.NewVBox(
+		texto("Claude", theme.Color(theme.ColorNameForeground), 15, true),
+		fila("5 horas", cupos[0]),
+		fila("Semanal", cupos[1]),
+		hueco(10),
+		texto("Codex", theme.Color(theme.ColorNameForeground), 15, true),
+		fila("5 horas", cupos[2]),
+		fila("Semanal", cupos[3]),
+		hueco(6),
+		widget.NewSeparator(),
+		texto(tokens, theme.Color(theme.ColorNamePlaceHolder), 12, false),
+	))
+}
+
+func texto(contenido string, c color.Color, tamano float32, negrita bool) *canvas.Text {
+	t := canvas.NewText(contenido, c)
+	t.TextSize = tamano
+	t.TextStyle.Bold = negrita
+	return t
+}
+
+func hueco(alto float32) fyne.CanvasObject {
+	r := canvas.NewRectangle(color.Transparent)
+	r.SetMinSize(fyne.NewSize(0, alto))
+	return r
+}
+
+// Nombre a la izquierda; reinicio y porcentaje a la derecha; debajo, la barra.
+func fila(nombre string, c cupo) fyne.CanvasObject {
+	porcentaje := ""
+	if time.Now().Before(c.reinicio) {
+		porcentaje = fmt.Sprintf("%.0f%%", c.actual())
+	}
+	derecha := container.NewHBox(
+		texto(describir(c), theme.Color(theme.ColorNamePlaceHolder), 12, false),
+		texto(porcentaje, colorDe(c.actual()), 14, true),
+	)
+
+	fondo := canvas.NewRectangle(theme.Color(theme.ColorNameDisabledButton))
+	fondo.CornerRadius = 4
+	relleno := canvas.NewRectangle(colorDe(c.actual()))
+	relleno.CornerRadius = 4
+
+	return container.NewVBox(
+		container.NewBorder(nil, nil, texto(nombre, theme.Color(theme.ColorNameForeground), 14, false), derecha),
+		container.New(&barra{c.actual()}, fondo, relleno),
+	)
+}
+
+// Distribución de la barra: el fondo ocupa todo y el relleno, el porcentaje.
+type barra struct {
+	porcentaje float64
+}
+
+func (b *barra) MinSize(_ []fyne.CanvasObject) fyne.Size {
+	return fyne.NewSize(320, 8)
+}
+
+func (b *barra) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {
+	objetos[0].Resize(tamano)
+	objetos[1].Resize(fyne.NewSize(tamano.Width*float32(b.porcentaje/100), tamano.Height))
+}
+
+// ---- Datos y formato ----
 
 // Porcentaje vigente: si la ventana ya se reinició, es 0.
 func (c cupo) actual() float64 {
@@ -78,12 +170,6 @@ func (c cupo) actual() float64 {
 		return min(c.porcentaje, 100)
 	}
 	return 0
-}
-
-// Barra de texto de 8 bloques.
-func barra(c cupo) string {
-	llenos := int(math.Round(c.actual() / 100 * 8))
-	return strings.Repeat("█", llenos) + strings.Repeat("░", 8-llenos)
 }
 
 func describir(c cupo) string {
@@ -98,7 +184,17 @@ func describir(c cupo) string {
 	if r.Sub(time.Now()) > 24*time.Hour {
 		hora = diasSemana[r.Weekday()] + " " + hora
 	}
-	return fmt.Sprintf("%.0f%% %s", c.actual(), hora)
+	return "reinicio " + hora
+}
+
+func colorDe(p float64) color.RGBA {
+	if p >= 80 {
+		return color.RGBA{225, 60, 60, 255} // rojo del 80 % al 100 %
+	}
+	if p >= 50 {
+		return color.RGBA{240, 150, 40, 255} // naranja del 50 % al 80 %
+	}
+	return color.RGBA{60, 130, 230, 255} // azul hasta el 50 %
 }
 
 // Círculo del color del cupo más alto; gris si no hay ningún dato.
@@ -108,13 +204,7 @@ func icono(cupos [4]cupo) []byte {
 	for _, c := range cupos {
 		if !c.reinicio.IsZero() && c.actual() > maximo {
 			maximo = c.actual()
-			relleno = color.RGBA{60, 130, 230, 255} // azul hasta el 50 %
-			if maximo >= 50 {
-				relleno = color.RGBA{240, 150, 40, 255} // naranja del 50 % al 80 %
-			}
-			if maximo >= 80 {
-				relleno = color.RGBA{225, 60, 60, 255} // rojo del 80 % al 100 %
-			}
+			relleno = colorDe(maximo)
 		}
 	}
 
@@ -127,17 +217,9 @@ func icono(cupos [4]cupo) []byte {
 			img.Set(x, y, color.RGBA{uint8(float64(relleno.R) * o), uint8(float64(relleno.G) * o), uint8(float64(relleno.B) * o), uint8(255 * o)})
 		}
 	}
-
 	var imagen bytes.Buffer
 	png.Encode(&imagen, img)
-	if runtime.GOOS != "windows" {
-		return imagen.Bytes()
-	}
-	// Windows pide un .ico: cabecera de un icono de 32x32 con el PNG dentro.
-	ico := []byte{0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0}
-	ico = binary.LittleEndian.AppendUint32(ico, uint32(imagen.Len()))
-	ico = binary.LittleEndian.AppendUint32(ico, 22)
-	return append(ico, imagen.Bytes()...)
+	return imagen.Bytes()
 }
 
 func abreviar(n int64) string {

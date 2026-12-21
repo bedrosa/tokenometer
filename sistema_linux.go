@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 )
 
+// En Linux las esquinas dependen del gestor de ventanas: no se tocan.
+func redondear(_ any) {}
+
 // Arranque con Linux: entrada de autostart del escritorio (XDG).
 var ficheroInicio = filepath.Join(carpetaUsuario, ".config", "autostart", "tokens-monitor.desktop")
 

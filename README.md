@@ -2,17 +2,9 @@
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
-- **Ratón encima:**
-
-  ```
-  ███░░░░░ Claude 5h 34% 14:10
-  ██████░░ Claude 7d 81% mar 17:00
-  ██░░░░░░ Codex 5h 23% 14:07
-  ██░░░░░░ Codex 7d 19% dom 23:32
-  ```
-
-- **Icono:** color del cupo más alto. Azul hasta el 50 %, naranja hasta el 80 %, rojo a partir de ahí.
-- **Clic:** menú con los tokens de hoy.
+- **Clic:** abre y cierra una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
+- **Icono:** color del cupo más alto.
+- **Clic derecho:** Actualizar, Iniciar con el sistema y Salir.
 
 ## Instalar
 
@@ -39,6 +31,8 @@ No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el 
 No usa la red ni lee credenciales.
 
 ## Compilar
+
+Necesita Go y un compilador de C ([requisitos de Fyne](https://docs.fyne.io/started/)).
 
 ```
 go build .

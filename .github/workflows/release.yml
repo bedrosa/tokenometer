@@ -21,10 +21,10 @@ jobs:
     strategy:
       matrix:
         include:
-          - { runner: windows-latest, goos: windows, goarch: amd64, cgo: 0, cc: "", flags: "-H windowsgui", fichero: tokens-monitor-windows.exe }
-          - { runner: macos-latest, goos: darwin, goarch: arm64, cgo: 1, cc: "clang", flags: "", fichero: tokens-monitor-macos-arm64 }
-          - { runner: macos-latest, goos: darwin, goarch: amd64, cgo: 1, cc: "clang -arch x86_64", flags: "", fichero: tokens-monitor-macos-intel }
-          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cgo: 0, cc: "", flags: "", fichero: tokens-monitor-linux }
+          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", fichero: tokens-monitor-windows.exe }
+          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", fichero: tokens-monitor-macos-arm64 }
+          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", fichero: tokens-monitor-macos-intel }
+          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", fichero: tokens-monitor-linux }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -34,11 +34,13 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev
       - run: go build -trimpath -ldflags "-s -w ${{ matrix.flags }}" -o ${{ matrix.fichero }} .
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: ${{ matrix.cgo }}
+          CGO_ENABLED: 1
           CC: ${{ matrix.cc }}
       - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.fichero }}
         env:
