@@ -11,6 +11,13 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
 Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo y marca **Iniciar con el sistema** en su menú.
 
+| Sistema | Fichero |
+|---|---|
+| Windows | `tokens-monitor-windows.exe` |
+| Mac con chip M1 o posterior | `tokens-monitor-macos-arm64` |
+| Mac con Intel | `tokens-monitor-macos-intel` |
+| Linux | `tokens-monitor-linux` |
+
 - **Windows:** como no está firmado, Windows avisa. Pulsa *Más información* > *Ejecutar de todas formas*.
 - **Mac y Linux:** desde una terminal, en la carpeta de descarga:
 
