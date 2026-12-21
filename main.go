@@ -112,8 +112,16 @@ func alternarInicio() {
 // ---- Ventana ----
 
 func vista(cupos [4]cupo) fyne.CanvasObject {
+	gris := theme.Color(theme.ColorNamePlaceHolder)
+	normal := theme.Color(theme.ColorNameForeground)
 	hoy := time.Now().Format("2006-01-02")
-	tokens := "Tokens hoy  ·  Claude " + abreviar(tokensClaude[hoy]) + "  ·  Codex " + abreviar(tokensCodex[hoy])
+
+	// Tokens gastados en este equipo: hoy y en los últimos 7 días.
+	tokens := container.NewGridWithColumns(3,
+		texto("Tokens", gris, 12, false), numero("Claude", gris), numero("Codex", gris),
+		texto("Hoy", normal, 13, false), numero(abreviar(tokensClaude[hoy]), normal), numero(abreviar(tokensCodex[hoy]), normal),
+		texto("Últimos 7 días", normal, 13, false), numero(abreviar(tokensSemana(tokensClaude)), normal), numero(abreviar(tokensSemana(tokensCodex)), normal),
+	)
 
 	return container.New(layout.NewCustomPaddedLayout(18, 16, 22, 22), container.NewVBox(
 		texto("Claude", theme.Color(theme.ColorNameForeground), 15, true),
@@ -125,8 +133,24 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		fila("Semanal", cupos[3]),
 		hueco(6),
 		widget.NewSeparator(),
-		texto(tokens, theme.Color(theme.ColorNamePlaceHolder), 12, false),
+		tokens,
 	))
+}
+
+// Texto alineado a la derecha, para las columnas de la tabla de tokens.
+func numero(contenido string, c color.Color) *canvas.Text {
+	t := texto(contenido, c, 13, false)
+	t.Alignment = fyne.TextAlignTrailing
+	return t
+}
+
+// Tokens de los últimos 7 días, hoy incluido.
+func tokensSemana(tabla map[string]int64) int64 {
+	var total int64
+	for i := 0; i < 7; i++ {
+		total += tabla[time.Now().AddDate(0, 0, -i).Format("2006-01-02")]
+	}
+	return total
 }
 
 func texto(contenido string, c color.Color, tamano float32, negrita bool) *canvas.Text {
