@@ -1,6 +1,6 @@
-# Cada lunes compara los precios de precios.go con las páginas oficiales de Anthropic y OpenAI.
-# Si alguno ha cambiado o ya no aparece, abre un issue (uno solo mientras siga abierto).
-# Los precios no se cambian solos: hay que corregir precios.go y publicar una versión.
+# Cada lunes regenera precios.json con las páginas oficiales de Anthropic y OpenAI (actualizar-precios).
+# Si hay precios nuevos o distintos y pasan los controles, los sube y publica una versión nueva.
+# Si un control falla, no cambia nada y abre un issue (uno solo mientras siga abierto).
 name: precios
 
 on:
@@ -9,29 +9,42 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   issues: write
+  actions: write
 
 jobs:
-  comprobar:
+  actualizar:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
       - run: |
-          if salida=$(COMPROBAR_PRECIOS=1 go test -count=1 -run TestPreciosOficiales . 2>&1); then
-            echo "Los precios coinciden con las páginas oficiales."
-            exit 0
+          if ! salida=$(go run ./actualizar-precios 2>&1); then
+            echo "$salida"
+            titulo="Revisar precios.json: la actualización automática no ha pasado los controles"
+            abierto=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
+            if [ -z "$abierto" ]; then
+              gh issue create --title "$titulo" --body "$(printf 'La actualización semanal de precios se ha detenido:\n\n```\n%s\n```\n\nRevisar `precios.json` (o `actualizar-precios` si ha cambiado el formato de las páginas) y publicar una versión nueva.' "$salida")"
+            fi
+            exit 1
           fi
           echo "$salida"
-          titulo="Revisar precios.go: los precios oficiales han cambiado"
-          abierto=$(gh issue list --state open --search "in:title \"$titulo\"" --json number --jq '.[0].number')
-          if [ -z "$abierto" ]; then
-            gh issue create --title "$titulo" --body "$(printf 'La comprobación semanal ha encontrado diferencias con las páginas oficiales:\n\n```\n%s\n```\n\nCorregir `precios.go` y publicar una versión nueva.' "$salida")"
+          if git diff --quiet precios.json; then
+            exit 0
           fi
-          exit 1
+          # Versión nueva: la última etiqueta con el último número sumado en uno (v1.16.0 -> v1.16.1).
+          ultima=$(git tag --list 'v*' --sort=-v:refname | head -1)
+          nueva="${ultima%.*}.$(( ${ultima##*.} + 1 ))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -am "Precios actualizados desde las páginas oficiales" -m "$salida"
+          git tag "$nueva"
+          git push -q origin HEAD "$nueva"
+          gh workflow run release.yml --ref "$nueva"
         env:
           GH_TOKEN: ${{ github.token }}

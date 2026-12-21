@@ -5,6 +5,8 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # La lanza la action de precios con la etiqueta nueva: una etiqueta subida desde una action no la lanza sola.
+  workflow_dispatch:
 
 permissions:
   contents: write

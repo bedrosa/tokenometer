@@ -148,7 +148,7 @@ func masCaroPrimero(a, b usoModelo) int {
 }
 
 func conPrecio(modelo string) bool {
-	_, existe := tarifas[modelo]
+	_, existe := buscarTarifa(modelo)
 	return existe
 }
 

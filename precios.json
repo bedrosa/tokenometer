@@ -1,0 +1,767 @@
+{
+  "claude-fable-5": {
+    "Normal": {
+      "Entrada": 10,
+      "EscrituraCorta": 12.5,
+      "EscrituraLarga": 20,
+      "Lectura": 1,
+      "Salida": 50
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-fable-5-1": {
+    "Normal": {
+      "Entrada": 10,
+      "EscrituraCorta": 12.5,
+      "EscrituraLarga": 20,
+      "Lectura": 0.25,
+      "Salida": 50
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-fable-5-2": {
+    "Normal": {
+      "Entrada": 8,
+      "EscrituraCorta": 10,
+      "EscrituraLarga": 16,
+      "Lectura": 0.2,
+      "Salida": 40
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-haiku-4-5": {
+    "Normal": {
+      "Entrada": 1,
+      "EscrituraCorta": 1.25,
+      "EscrituraLarga": 2,
+      "Lectura": 0.1,
+      "Salida": 5
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-haiku-5-5": {
+    "Normal": {
+      "Entrada": 0.1,
+      "EscrituraCorta": 0.125,
+      "EscrituraLarga": 0.2,
+      "Lectura": 0.01,
+      "Salida": 0.5
+    },
+    "Larga": {
+      "Entrada": 0.5,
+      "EscrituraCorta": 0.625,
+      "EscrituraLarga": 1,
+      "Lectura": 0.05,
+      "Salida": 2.5
+    },
+    "Umbral": 100000
+  },
+  "claude-mythos-5": {
+    "Normal": {
+      "Entrada": 10,
+      "EscrituraCorta": 12.5,
+      "EscrituraLarga": 20,
+      "Lectura": 1,
+      "Salida": 50
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-mythos-5-1": {
+    "Normal": {
+      "Entrada": 10,
+      "EscrituraCorta": 12.5,
+      "EscrituraLarga": 20,
+      "Lectura": 0.25,
+      "Salida": 50
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-mythos-5-2": {
+    "Normal": {
+      "Entrada": 8,
+      "EscrituraCorta": 10,
+      "EscrituraLarga": 16,
+      "Lectura": 0.2,
+      "Salida": 40
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-4": {
+    "Normal": {
+      "Entrada": 15,
+      "EscrituraCorta": 18.75,
+      "EscrituraLarga": 30,
+      "Lectura": 1.5,
+      "Salida": 75
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-4-1": {
+    "Normal": {
+      "Entrada": 15,
+      "EscrituraCorta": 18.75,
+      "EscrituraLarga": 30,
+      "Lectura": 1.5,
+      "Salida": 75
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-4-5": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 6.25,
+      "EscrituraLarga": 10,
+      "Lectura": 0.5,
+      "Salida": 25
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-4-6": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 6.25,
+      "EscrituraLarga": 10,
+      "Lectura": 0.5,
+      "Salida": 25
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-4-7": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 6.25,
+      "EscrituraLarga": 10,
+      "Lectura": 0.5,
+      "Salida": 25
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-4-8": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 6.25,
+      "EscrituraLarga": 10,
+      "Lectura": 0.5,
+      "Salida": 25
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-5": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 6.25,
+      "EscrituraLarga": 10,
+      "Lectura": 0.5,
+      "Salida": 25
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-opus-5-5": {
+    "Normal": {
+      "Entrada": 4,
+      "EscrituraCorta": 5,
+      "EscrituraLarga": 8,
+      "Lectura": 0.2,
+      "Salida": 20
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-sonnet-4": {
+    "Normal": {
+      "Entrada": 3,
+      "EscrituraCorta": 3.75,
+      "EscrituraLarga": 6,
+      "Lectura": 0.3,
+      "Salida": 15
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-sonnet-4-5": {
+    "Normal": {
+      "Entrada": 3,
+      "EscrituraCorta": 3.75,
+      "EscrituraLarga": 6,
+      "Lectura": 0.3,
+      "Salida": 15
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-sonnet-4-6": {
+    "Normal": {
+      "Entrada": 3,
+      "EscrituraCorta": 3.75,
+      "EscrituraLarga": 6,
+      "Lectura": 0.3,
+      "Salida": 15
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-sonnet-5": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 4,
+      "Lectura": 0.2,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "claude-sonnet-5-5": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 4,
+      "Lectura": 0.1,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-4.1": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.5,
+      "Salida": 8
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-4.1-mini": {
+    "Normal": {
+      "Entrada": 0.4,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.1,
+      "Salida": 1.6
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-4o": {
+    "Normal": {
+      "Entrada": 2.5,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 1.25,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-4o-mini": {
+    "Normal": {
+      "Entrada": 0.15,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.075,
+      "Salida": 0.6
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-5.1": {
+    "Normal": {
+      "Entrada": 1.25,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.125,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-5.2": {
+    "Normal": {
+      "Entrada": 1.75,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.175,
+      "Salida": 14
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-5.2-pro": {
+    "Normal": {
+      "Entrada": 21,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 168
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-5.4": {
+    "Normal": {
+      "Entrada": 2.5,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.25,
+      "Salida": 15
+    },
+    "Larga": {
+      "Entrada": 5,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.5,
+      "Salida": 22.5
+    },
+    "Umbral": 272000
+  },
+  "gpt-5.4-mini": {
+    "Normal": {
+      "Entrada": 0.75,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.075,
+      "Salida": 4.5
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-5.4-nano": {
+    "Normal": {
+      "Entrada": 0.2,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.02,
+      "Salida": 1.25
+    },
+    "Larga": {
+      "Entrada": 0,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 0
+    },
+    "Umbral": 0
+  },
+  "gpt-5.4-pro": {
+    "Normal": {
+      "Entrada": 30,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 180
+    },
+    "Larga": {
+      "Entrada": 60,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 270
+    },
+    "Umbral": 272000
+  },
+  "gpt-5.5": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0.5,
+      "Salida": 30
+    },
+    "Larga": {
+      "Entrada": 10,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 1,
+      "Salida": 45
+    },
+    "Umbral": 272000
+  },
+  "gpt-5.5-pro": {
+    "Normal": {
+      "Entrada": 30,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 180
+    },
+    "Larga": {
+      "Entrada": 60,
+      "EscrituraCorta": 0,
+      "EscrituraLarga": 0,
+      "Lectura": 0,
+      "Salida": 270
+    },
+    "Umbral": 272000
+  },
+  "gpt-5.6-luna": {
+    "Normal": {
+      "Entrada": 0.2,
+      "EscrituraCorta": 0.25,
+      "EscrituraLarga": 0.5,
+      "Lectura": 0.02,
+      "Salida": 1.2
+    },
+    "Larga": {
+      "Entrada": 0.4,
+      "EscrituraCorta": 0.5,
+      "EscrituraLarga": 1,
+      "Lectura": 0.04,
+      "Salida": 1.8
+    },
+    "Umbral": 272000
+  },
+  "gpt-5.6-sol": {
+    "Normal": {
+      "Entrada": 5,
+      "EscrituraCorta": 6.25,
+      "EscrituraLarga": 12.5,
+      "Lectura": 0.5,
+      "Salida": 30
+    },
+    "Larga": {
+      "Entrada": 10,
+      "EscrituraCorta": 12.5,
+      "EscrituraLarga": 25,
+      "Lectura": 1,
+      "Salida": 45
+    },
+    "Umbral": 272000
+  },
+  "gpt-5.6-terra": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 5,
+      "Lectura": 0.2,
+      "Salida": 12
+    },
+    "Larga": {
+      "Entrada": 4,
+      "EscrituraCorta": 5,
+      "EscrituraLarga": 10,
+      "Lectura": 0.4,
+      "Salida": 18
+    },
+    "Umbral": 272000
+  },
+  "gpt-6-astra": {
+    "Normal": {
+      "Entrada": 10,
+      "EscrituraCorta": 12.5,
+      "EscrituraLarga": 25,
+      "Lectura": 1,
+      "Salida": 50
+    },
+    "Larga": {
+      "Entrada": 20,
+      "EscrituraCorta": 25,
+      "EscrituraLarga": 50,
+      "Lectura": 2,
+      "Salida": 75
+    },
+    "Umbral": 272000
+  },
+  "gpt-6-luna": {
+    "Normal": {
+      "Entrada": 0.1,
+      "EscrituraCorta": 0.125,
+      "EscrituraLarga": 0.25,
+      "Lectura": 0.01,
+      "Salida": 0.5
+    },
+    "Larga": {
+      "Entrada": 0.2,
+      "EscrituraCorta": 0.25,
+      "EscrituraLarga": 0.5,
+      "Lectura": 0.02,
+      "Salida": 0.75
+    },
+    "Umbral": 272000
+  },
+  "gpt-6-sol": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 5,
+      "Lectura": 0.2,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 4,
+      "EscrituraCorta": 5,
+      "EscrituraLarga": 10,
+      "Lectura": 0.4,
+      "Salida": 15
+    },
+    "Umbral": 272000
+  },
+  "gpt-6.1-sol": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 5,
+      "Lectura": 0.1,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 4,
+      "EscrituraCorta": 5,
+      "EscrituraLarga": 10,
+      "Lectura": 0.2,
+      "Salida": 15
+    },
+    "Umbral": 272000
+  },
+  "gpt-6.1-terra": {
+    "Normal": {
+      "Entrada": 1,
+      "EscrituraCorta": 1.25,
+      "EscrituraLarga": 2.5,
+      "Lectura": 0.05,
+      "Salida": 5
+    },
+    "Larga": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 5,
+      "Lectura": 0.1,
+      "Salida": 7.5
+    },
+    "Umbral": 272000
+  },
+  "gpt-6.2-astra": {
+    "Normal": {
+      "Entrada": 8,
+      "EscrituraCorta": 10,
+      "EscrituraLarga": 20,
+      "Lectura": 0.4,
+      "Salida": 40
+    },
+    "Larga": {
+      "Entrada": 16,
+      "EscrituraCorta": 20,
+      "EscrituraLarga": 40,
+      "Lectura": 0.8,
+      "Salida": 60
+    },
+    "Umbral": 272000
+  },
+  "gpt-6.2-sol": {
+    "Normal": {
+      "Entrada": 2,
+      "EscrituraCorta": 2.5,
+      "EscrituraLarga": 5,
+      "Lectura": 0.1,
+      "Salida": 10
+    },
+    "Larga": {
+      "Entrada": 4,
+      "EscrituraCorta": 5,
+      "EscrituraLarga": 10,
+      "Lectura": 0.2,
+      "Salida": 15
+    },
+    "Umbral": 272000
+  },
+  "gpt-6.3-astra": {
+    "Normal": {
+      "Entrada": 8,
+      "EscrituraCorta": 10,
+      "EscrituraLarga": 20,
+      "Lectura": 0.4,
+      "Salida": 40
+    },
+    "Larga": {
+      "Entrada": 16,
+      "EscrituraCorta": 20,
+      "EscrituraLarga": 40,
+      "Lectura": 0.8,
+      "Salida": 60
+    },
+    "Umbral": 272000
+  }
+}

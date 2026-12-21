@@ -99,12 +99,15 @@ type ventanaClaude struct {
 	Reinicio   string  `json:"resets_at"` // fecha ISO
 }
 
-// Si aún no hay historial guardado se leen todos los registros; después, los ficheros
-// cambiados en los últimos 8 días, para no perder el último cupo semanal de Codex.
+// Se leen todos los registros si aún no hay historial guardado o si han cambiado los precios
+// (para recalcular el coste de los días antiguos); si no, los ficheros cambiados en los últimos
+// 8 días, para no perder el último cupo semanal de Codex.
 func leerTodo() {
 	limite := time.Now().AddDate(0, 0, -8)
-	if len(historial) == 0 {
+	preferencias := aplicacion.Preferences()
+	if len(historial) == 0 || preferencias.String("precios") != huellaPrecio {
 		limite = time.Time{}
+		preferencias.SetString("precios", huellaPrecio)
 	}
 	leerCarpeta(filepath.Join(carpetaUsuario, ".claude", "projects"), limite, lineaDeClaude)
 	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)

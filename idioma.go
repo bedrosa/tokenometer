@@ -26,6 +26,7 @@ var ingles = map[string]string{
 	"Hoy":            "Today",
 	"Últimos 7 días": "Last 7 days",
 	"5 horas":        "5 hours",
+	"usado":          "used",
 	"Semanal":        "Weekly",
 	"sin dato":       "no data",
 	"reiniciado":     "reset",

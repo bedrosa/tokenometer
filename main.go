@@ -222,7 +222,7 @@ func hueco(alto float32) fyne.CanvasObject {
 func fila(nombre string, c cupo) fyne.CanvasObject {
 	porcentaje := ""
 	if time.Now().Before(c.reinicio) {
-		porcentaje = fmt.Sprintf("%.0f%%", c.actual())
+		porcentaje = fmt.Sprintf("%.0f%% %s", c.actual(), tr("usado"))
 	}
 	derecha := container.NewHBox(
 		texto(describir(c), theme.Color(theme.ColorNamePlaceHolder), 12, false),
