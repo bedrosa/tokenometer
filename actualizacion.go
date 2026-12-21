@@ -1,6 +1,8 @@
 package main
 
 import (
+	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -76,6 +79,12 @@ func actualizarPrograma() (string, bool, error) {
 	if !strings.HasPrefix(strings.TrimSpace(string(suma)), hex.EncodeToString(calculada[:])) {
 		return "", false, errors.New("la descarga no coincide con su suma SHA-256")
 	}
+	if strings.HasSuffix(nombre, ".zip") {
+		programa, err = sacarDeLaApp(programa)
+		if err != nil {
+			return "", false, err
+		}
+	}
 	if err := sustituir(programa); err != nil {
 		return "", false, err
 	}
@@ -87,12 +96,26 @@ func nombreEjecutable() string {
 		return "tokens-monitor-windows.exe"
 	}
 	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		return "tokens-monitor-macos-arm64"
+		return "tokens-monitor-macos-arm64.zip"
 	}
 	if runtime.GOOS == "darwin" {
-		return "tokens-monitor-macos-intel"
+		return "tokens-monitor-macos-intel.zip"
 	}
 	return "tokens-monitor-linux"
+}
+
+// En Mac la release es un zip con tokens-monitor.app: se usa solo el ejecutable de dentro.
+func sacarDeLaApp(datos []byte) ([]byte, error) {
+	archivo, err := zip.NewReader(bytes.NewReader(datos), int64(len(datos)))
+	if err != nil {
+		return nil, err
+	}
+	f, err := archivo.Open("tokens-monitor.app/Contents/MacOS/tokens-monitor")
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return io.ReadAll(f)
 }
 
 func urlDe(r release, nombre string) string {
@@ -146,7 +169,16 @@ func sustituir(programa []byte) error {
 	if err := os.Rename(exe, exe+".viejo"); err != nil {
 		return err
 	}
-	return os.Rename(exe+".nuevo", exe)
+	if err := os.Rename(exe+".nuevo", exe); err != nil {
+		return err
+	}
+	// En Mac, el ejecutable nuevo invalida la firma local de la aplicación: se vuelve a firmar.
+	// Allí sí se puede borrar un ejecutable en uso, así que el viejo no se deja dentro.
+	if runtime.GOOS == "darwin" {
+		os.Remove(exe + ".viejo")
+		return exec.Command("codesign", "--force", "--deep", "--sign", "-", filepath.Join(exe, "..", "..", "..")).Run()
+	}
+	return nil
 }
 
 func borrarVersionVieja() {

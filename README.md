@@ -14,17 +14,17 @@ Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo 
 | Sistema | Fichero |
 |---|---|
 | Windows | `tokens-monitor-windows.exe` |
-| Mac con chip M1 o posterior | `tokens-monitor-macos-arm64` |
-| Mac con Intel | `tokens-monitor-macos-intel` |
+| Mac con chip M1 o posterior | `tokens-monitor-macos-arm64.zip` |
+| Mac con Intel | `tokens-monitor-macos-intel.zip` |
 | Linux | `tokens-monitor-linux` |
 
 - **Windows:** como no está firmado, Windows avisa. Pulsa *Más información* > *Ejecutar de todas formas*.
-- **Mac y Linux:** desde una terminal, en la carpeta de descarga:
+- **Mac:** descomprime el zip y abre `tokens-monitor.app` (puedes moverla a Aplicaciones). La primera vez macOS la bloquea porque no está firmada por Apple: ve a *Ajustes del Sistema* > *Privacidad y seguridad* y pulsa *Abrir igualmente*. Después se abre con doble clic.
+- **Linux:** desde una terminal, en la carpeta de descarga:
 
   ```
-  chmod +x tokens-monitor-*
-  xattr -c tokens-monitor-*    # solo Mac
-  ./tokens-monitor-* &
+  chmod +x tokens-monitor-linux
+  ./tokens-monitor-linux &
   ```
 
   En Linux el escritorio tiene que mostrar iconos de bandeja (en GNOME, con la extensión AppIndicator).

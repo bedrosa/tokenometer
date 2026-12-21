@@ -22,10 +22,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", fichero: tokens-monitor-windows.exe }
-          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", fichero: tokens-monitor-macos-arm64 }
-          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", fichero: tokens-monitor-macos-intel }
-          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", fichero: tokens-monitor-linux }
+          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", binario: tokens-monitor-windows.exe, fichero: tokens-monitor-windows.exe }
+          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-arm64.zip }
+          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-intel.zip }
+          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", binario: tokens-monitor-linux, fichero: tokens-monitor-linux }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -38,12 +38,21 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y gcc libgl1-mesa-dev xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols
       # Versión y repositorio quedan dentro del ejecutable para "Buscar actualización".
-      - run: go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.repositorio=$GITHUB_REPOSITORY ${{ matrix.flags }}" -o ${{ matrix.fichero }} .
+      - run: go build -trimpath -ldflags "-s -w -X main.version=$GITHUB_REF_NAME -X main.repositorio=$GITHUB_REPOSITORY ${{ matrix.flags }}" -o ${{ matrix.binario }} .
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           CGO_ENABLED: 1
           CC: ${{ matrix.cc }}
+      # En Mac se entrega como aplicación (tokens-monitor.app) dentro de un zip, que conserva
+      # el permiso de ejecución. La firma es local (sin cuenta de Apple), así que macOS avisa la primera vez.
+      - if: runner.os == 'macOS'
+        run: |
+          mkdir -p tokens-monitor.app/Contents/MacOS
+          mv tokens-monitor tokens-monitor.app/Contents/MacOS/
+          cp macos/Info.plist tokens-monitor.app/Contents/
+          codesign --force --deep --sign - tokens-monitor.app
+          ditto -c -k --keepParent tokens-monitor.app ${{ matrix.fichero }}
       # Suma SHA-256 que el programa comprueba antes de sustituirse.
       - run: (sha256sum ${{ matrix.fichero }} || shasum -a 256 ${{ matrix.fichero }}) > ${{ matrix.fichero }}.sha256
       - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.fichero }} ${{ matrix.fichero }}.sha256
