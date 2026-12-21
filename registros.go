@@ -31,7 +31,7 @@ var (
 	idsClaude    = map[string]bool{}
 	tokensClaude = map[string]int64{} // por día local, "2006-01-02"
 	tokensCodex  = map[string]int64{}
-	costeClaude  = map[string]float64{} // euros por día, ver precios.go
+	costeClaude  = map[string]float64{} // dólares por día, ver precios.go
 	costeCodex   = map[string]float64{}
 
 	claude5h, claudeSemanal, codex5h, codexSemanal cupo
@@ -185,7 +185,7 @@ func lineaDeClaude(linea []byte, _ *fichero) {
 	d := dia(l.Timestamp)
 	tokensClaude[d] += u.Entrada + u.CacheEscrita + u.CacheLeida + u.Salida
 	unaHora := u.Escrituras.UnaHora
-	costeClaude[d] += costeEuros(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
+	costeClaude[d] += costeDolares(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
 }
 
 func lineaDeCodex(linea []byte, estado *fichero) {
@@ -221,7 +221,7 @@ func lineaDeCodex(linea []byte, estado *fichero) {
 	u := info.Ultimo
 	d := dia(l.Timestamp)
 	tokensCodex[d] += u.Entrada + u.Salida
-	costeCodex[d] += costeEuros(estado.modelo, u.Entrada-u.CacheLeida-u.CacheEscrita, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
+	costeCodex[d] += costeDolares(estado.modelo, u.Entrada-u.CacheLeida-u.CacheEscrita, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
 }
 
 func cupoCodex(v *ventanaCodex) cupo {

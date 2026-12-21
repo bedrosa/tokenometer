@@ -39,11 +39,8 @@ var tarifas = map[string]tarifa{
 	"gpt-6-astra":   {normal: precio{10, 12.50, 25, 1, 50}, larga: precio{20, 25, 50, 2, 75}, umbral: 272000},
 }
 
-// Cambio del Banco Central Europeo del 2026-12-17: 1 € = 1,0711 $.
-const dolaresPorEuro = 1.0711
-
-// Coste en euros de una petición.
-func costeEuros(modelo string, entrada, escrituraCorta, escrituraLarga, lectura, salida int64) float64 {
+// Coste en dólares de una petición. Se pasa a euros al mostrarlo (ver cambio.go).
+func costeDolares(modelo string, entrada, escrituraCorta, escrituraLarga, lectura, salida int64) float64 {
 	t, conocido := tarifas[modelo]
 	if !conocido {
 		return 0
@@ -54,5 +51,5 @@ func costeEuros(modelo string, entrada, escrituraCorta, escrituraLarga, lectura,
 	}
 	dolares := float64(entrada)*p.entrada + float64(escrituraCorta)*p.escrituraCorta +
 		float64(escrituraLarga)*p.escrituraLarga + float64(lectura)*p.lectura + float64(salida)*p.salida
-	return dolares / 1000000 / dolaresPorEuro
+	return dolares / 1000000
 }

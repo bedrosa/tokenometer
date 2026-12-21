@@ -1,6 +1,6 @@
 // Monitor del cupo y los tokens de Claude Code y Codex en la bandeja del sistema.
-// Solo lee ficheros locales y no usa credenciales. Solo se conecta a la red al
-// pulsar "Buscar actualización" (ver actualizacion.go).
+// Solo lee ficheros locales y no usa credenciales. Se conecta a la red para dos cosas:
+// el cambio dólar-euro del BCE, una vez al día (cambio.go), y "Buscar actualización" (actualizacion.go).
 package main
 
 import (
@@ -88,10 +88,12 @@ func ocultarVentana() {
 func alArrancar() {
 	systray.SetTooltip("tokens-monitor")
 	leerTodo()
+	revisarCambio()
 }
 
 func actualizar() {
 	leerTodo()
+	revisarCambio()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
 	ventana.SetContent(vista(cupos))
 }
@@ -180,11 +182,11 @@ func numero(contenido string, c color.Color) *canvas.Text {
 }
 
 // Tokens y, en gris, su coste estimado por API, alineados a la derecha.
-func celda(tokens int64, euros float64) fyne.CanvasObject {
+func celda(tokens int64, dolares float64) fyne.CanvasObject {
 	return container.NewHBox(
 		layout.NewSpacer(),
 		texto(abreviar(tokens), theme.Color(theme.ColorNameForeground), 13, false),
-		texto(formatoEuros(euros), theme.Color(theme.ColorNamePlaceHolder), 12, false),
+		texto(formatoCoste(dolares), theme.Color(theme.ColorNamePlaceHolder), 12, false),
 	)
 }
 
@@ -308,16 +310,21 @@ func icono() fyne.Resource {
 	return fyne.NewStaticResource("icono.png", imagen.Bytes())
 }
 
-// Sin decimales a partir de 10 €: es una estimación.
-func formatoEuros(e float64) string {
-	cantidad := fmt.Sprintf("%.0f", e)
-	if e < 10 {
-		cantidad = fmt.Sprintf("%.2f", e)
+// En euros con el cambio del BCE; en dólares si aún no se ha podido descargar.
+// Sin decimales a partir de 10: es una estimación.
+func formatoCoste(dolares float64) string {
+	cantidad, moneda := dolares, "$"
+	if dolaresPorEuro > 0 {
+		cantidad, moneda = dolares/dolaresPorEuro, "€"
+	}
+	texto := fmt.Sprintf("%.0f", cantidad)
+	if cantidad < 10 {
+		texto = fmt.Sprintf("%.2f", cantidad)
 	}
 	if idioma == "en" {
-		return "€" + cantidad
+		return moneda + texto
 	}
-	return strings.Replace(cantidad, ".", ",", 1) + " €"
+	return strings.Replace(texto, ".", ",", 1) + " " + moneda
 }
 
 func abreviar(n int64) string {
