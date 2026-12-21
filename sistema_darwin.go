@@ -5,14 +5,31 @@ package main
 #cgo LDFLAGS: -framework Cocoa
 #import <Cocoa/Cocoa.h>
 
-// Recorta las esquinas de la ventana con un radio de 12 puntos.
-static void redondearVentana(uintptr_t puntero) {
+// Coloca la ventana bajo el icono de la barra de menús (donde está el ratón),
+// con esquinas redondeadas y sin icono en el Dock.
+static void colocarVentana(uintptr_t puntero) {
 	NSWindow *ventana = (NSWindow *)puntero;
+	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+
 	ventana.opaque = NO;
 	ventana.backgroundColor = [NSColor clearColor];
 	ventana.contentView.wantsLayer = YES;
 	ventana.contentView.layer.cornerRadius = 12;
 	ventana.contentView.layer.masksToBounds = YES;
+
+	NSPoint raton = [NSEvent mouseLocation];
+	NSScreen *pantalla = [NSScreen mainScreen];
+	for (NSScreen *s in [NSScreen screens]) {
+		if (NSMouseInRect(raton, s.frame, NO)) {
+			pantalla = s;
+		}
+	}
+	NSRect zona = pantalla.visibleFrame;
+	NSSize tamano = ventana.frame.size;
+	CGFloat x = MIN(MAX(raton.x - tamano.width / 2, NSMinX(zona) + 8), NSMaxX(zona) - tamano.width - 8);
+	[ventana setFrameOrigin:NSMakePoint(x, NSMaxY(zona) - tamano.height - 8)];
+	[NSApp activateIgnoringOtherApps:YES];
+	[ventana makeKeyAndOrderFront:nil];
 }
 */
 import "C"
@@ -25,11 +42,10 @@ import (
 	"fyne.io/fyne/v2/driver"
 )
 
-// Esquinas redondeadas en macOS.
-func redondear(contexto any) {
+func colocar(contexto any) {
 	ventana, ok := contexto.(driver.MacWindowContext)
-	if ok {
-		C.redondearVentana(C.uintptr_t(ventana.NSWindow))
+	if ok && ventana.NSWindow != 0 {
+		C.colocarVentana(C.uintptr_t(ventana.NSWindow))
 	}
 }
 

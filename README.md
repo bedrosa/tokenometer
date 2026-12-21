@@ -2,7 +2,7 @@
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
-- **Clic:** abre y cierra una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
+- **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy. Se cierra al hacer clic fuera. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
 - **Icono:** color del cupo más alto.
 - **Clic derecho:** Actualizar, Iniciar con el sistema y Salir.
 

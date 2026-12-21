@@ -9,14 +9,65 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// Esquinas redondeadas de Windows 11 (en Windows 10 no tiene efecto).
-func redondear(contexto any) {
-	ventana, ok := contexto.(driver.WindowsWindowContext)
-	if !ok {
+var (
+	user32               = windows.NewLazySystemDLL("user32.dll")
+	procShowWindow       = user32.NewProc("ShowWindow")
+	procGetWindowLong    = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLong    = user32.NewProc("SetWindowLongPtrW")
+	procGetCursorPos     = user32.NewProc("GetCursorPos")
+	procMonitorFromPoint = user32.NewProc("MonitorFromPoint")
+	procGetMonitorInfo   = user32.NewProc("GetMonitorInfoW")
+	procGetWindowRect    = user32.NewProc("GetWindowRect")
+	procSetWindowPos     = user32.NewProc("SetWindowPos")
+	procSetForeground    = user32.NewProc("SetForegroundWindow")
+)
+
+type punto struct{ X, Y int32 }
+
+type rectangulo struct{ Izquierda, Arriba, Derecha, Abajo int32 }
+
+type infoMonitor struct {
+	Tamano  uint32
+	Monitor rectangulo
+	Trabajo rectangulo // la pantalla sin la barra de tareas
+	Flags   uint32
+}
+
+// Coloca la ventana junto al icono de la bandeja, sin botón en la barra de tareas
+// y con esquinas redondeadas (Windows 11).
+func colocar(contexto any) {
+	v, ok := contexto.(driver.WindowsWindowContext)
+	if !ok || v.HWND == 0 {
 		return
 	}
+	hwnd := v.HWND
+
+	// Ventana de herramientas: sin botón en la barra de tareas. Se oculta para que se aplique.
+	indiceEstilo := int32(-20) // GWL_EXSTYLE
+	procShowWindow.Call(hwnd, 0)
+	estilo, _, _ := procGetWindowLong.Call(hwnd, uintptr(indiceEstilo))
+	procSetWindowLong.Call(hwnd, uintptr(indiceEstilo), estilo|0x80&^0x40000) // + WS_EX_TOOLWINDOW, - WS_EX_APPWINDOW
+
 	redondas := uint32(2) // DWMWCP_ROUND
-	windows.DwmSetWindowAttribute(windows.HWND(ventana.HWND), windows.DWMWA_WINDOW_CORNER_PREFERENCE, unsafe.Pointer(&redondas), 4)
+	windows.DwmSetWindowAttribute(windows.HWND(hwnd), windows.DWMWA_WINDOW_CORNER_PREFERENCE, unsafe.Pointer(&redondas), 4)
+
+	// El ratón está sobre el icono: la ventana va encima de la barra de tareas, centrada en él.
+	var cursor punto
+	procGetCursorPos.Call(uintptr(unsafe.Pointer(&cursor)))
+	monitor, _, _ := procMonitorFromPoint.Call(uintptr(uint32(cursor.X))|uintptr(uint32(cursor.Y))<<32, 2) // MONITOR_DEFAULTTONEAREST
+	info := infoMonitor{Tamano: uint32(unsafe.Sizeof(infoMonitor{}))}
+	procGetMonitorInfo.Call(monitor, uintptr(unsafe.Pointer(&info)))
+	var r rectangulo
+	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
+
+	ancho, alto, zona := r.Derecha-r.Izquierda, r.Abajo-r.Arriba, info.Trabajo
+	x := min(max(cursor.X-ancho/2, zona.Izquierda+12), zona.Derecha-ancho-12)
+	y := zona.Abajo - alto - 12
+	if cursor.Y < zona.Arriba {
+		y = zona.Arriba + 12 // barra de tareas arriba
+	}
+	procSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(x), uintptr(y), 0, 0, 0x0001|0x0040) // HWND_TOPMOST, SWP_NOSIZE|SWP_SHOWWINDOW
+	procSetForeground.Call(hwnd)
 }
 
 // Arranque con Windows: valor en HKCU\...\Run.

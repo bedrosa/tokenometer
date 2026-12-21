@@ -33,6 +33,7 @@ var (
 	menu       *fyne.Menu
 	itemInicio *fyne.MenuItem
 	visible    bool
+	ocultadaEn time.Time
 )
 
 func main() {
@@ -48,7 +49,10 @@ func main() {
 	bandeja.SetSystemTrayMenu(menu)
 
 	// Clic izquierdo: abre y cierra la ventana con el resumen.
+	// Se cierra también al hacer clic fuera, y cerrarla solo la oculta.
 	ventana = aplicacion.Driver().(desktop.Driver).CreateSplashWindow()
+	ventana.SetCloseIntercept(ocultarVentana)
+	aplicacion.Lifecycle().SetOnExitedForeground(ocultarVentana)
 	systray.SetOnTapped(alPulsarIcono)
 
 	go temporizador()
@@ -61,13 +65,26 @@ func alPulsarIcono() {
 
 func alternarVentana() {
 	if visible {
-		ventana.Hide()
-	} else {
-		actualizar()
-		ventana.Show()
-		ventana.(driver.NativeWindow).RunNative(redondear) // solo funciona con la ventana ya mostrada
+		ocultarVentana()
+		return
 	}
-	visible = !visible
+	// Pulsar el icono con la ventana abierta le quita el foco y la cierra justo antes: no reabrirla.
+	if time.Since(ocultadaEn) < 400*time.Millisecond {
+		return
+	}
+	actualizar()
+	ventana.Show()
+	ventana.(driver.NativeWindow).RunNative(colocar) // necesita la ventana ya mostrada
+	ventana.RequestFocus()
+	visible = true
+}
+
+func ocultarVentana() {
+	if visible {
+		ventana.Hide()
+		visible = false
+		ocultadaEn = time.Now()
+	}
 }
 
 // Actualiza al arrancar y cada 30 segundos.
@@ -82,7 +99,6 @@ func actualizar() {
 	leerTodo()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
 	ventana.SetContent(vista(cupos))
-	ventana.CenterOnScreen()
 	bandeja.SetSystemTrayIcon(fyne.NewStaticResource("icono.png", icono(cupos)))
 	systray.SetTooltip("tokens-monitor")
 }
