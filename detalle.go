@@ -204,6 +204,10 @@ func pintarCalendario() {
 		if maximo > 0 {
 			fraccion = valorDia(fecha) / maximo
 		}
+		// Un día con uso, aunque sea poco o de modelos sin precio, siempre lleva un círculo visible.
+		if len(usoDelDia(fecha)) > 0 {
+			fraccion = max(fraccion, 0.1)
+		}
 		celdas = append(celdas, nuevaCasilla(fecha, d, fraccion))
 	}
 
