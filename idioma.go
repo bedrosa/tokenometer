@@ -67,6 +67,10 @@ var ingles = map[string]string{
 	// Actualización
 	"No se pudo actualizar:":                                "Could not update:",
 	"Ya tienes la última versión":                           "You already have the latest version",
+	"Buscando una versión nueva...":                         "Looking for a new version...",
+	"Descargando":                                           "Downloading",
+	"Instalando":                                            "Installing",
+	"Reiniciando...":                                        "Restarting...",
 	"Actualizado a":                                         "Updated to",
 	"esta copia no viene de una release":                    "this copy does not come from a release",
 	"la descarga no coincide con su suma SHA-256":           "the download does not match its SHA-256 checksum",

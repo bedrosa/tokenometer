@@ -36,7 +36,7 @@ func revisarCambio() {
 }
 
 func descargarCambio() {
-	datos, err := descargar(urlCambio)
+	datos, err := descargar(urlCambio, false)
 	if err != nil {
 		return // sin conexión: se sigue con el último cambio guardado
 	}

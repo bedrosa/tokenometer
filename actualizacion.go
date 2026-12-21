@@ -18,6 +18,10 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/data/binding"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/widget"
 )
 
 // Las pone la compilación de cada release (-ldflags -X). En una copia compilada a mano quedan así.
@@ -28,6 +32,14 @@ var (
 
 var clienteWeb = &http.Client{Timeout: 2 * time.Minute}
 
+// Ventana que muestra el paso en que va la actualización y la descarga.
+// Los datos enlazados (binding) se pueden cambiar desde la descarga, que va en segundo plano.
+var (
+	ventanaActualizacion fyne.Window
+	pasoActualizacion    = binding.NewString()
+	avanceActualizacion  = binding.NewFloat()
+)
+
 type release struct {
 	Version  string `json:"tag_name"`
 	Ficheros []struct {
@@ -37,7 +49,38 @@ type release struct {
 }
 
 func alPulsarActualizacion() {
+	if ventanaActualizacion == nil {
+		ventanaActualizacion = aplicacion.NewWindow("tokens-monitor")
+		ventanaActualizacion.SetFixedSize(true)
+		ventanaActualizacion.SetCloseIntercept(ocultarActualizacion)
+	}
+	pasoActualizacion.Set(tr("Buscando una versión nueva..."))
+	avanceActualizacion.Set(0)
+	margen := layout.NewCustomPaddedLayout(16*escala, 16*escala, 20*escala, 20*escala)
+	contenido := container.NewVBox(widget.NewLabelWithData(pasoActualizacion), widget.NewProgressBarWithData(avanceActualizacion))
+	ventanaActualizacion.SetContent(container.New(margen, contenido))
+	ventanaActualizacion.Resize(fyne.NewSize(420*escala, contenido.MinSize().Height+32*escala))
+	ventanaActualizacion.CenterOnScreen()
+	ventanaActualizacion.Show()
+	ventanaActualizacion.RequestFocus()
 	go buscarActualizacion()
+}
+
+func ocultarActualizacion() {
+	ventanaActualizacion.Hide()
+}
+
+// Recibe lo que se va descargando del ejecutable y mueve la barra.
+type contador struct {
+	leido, total int64
+}
+
+func (c *contador) Write(datos []byte) (int, error) {
+	c.leido += int64(len(datos))
+	if c.total > 0 {
+		avanceActualizacion.Set(float64(c.leido) / float64(c.total))
+	}
+	return len(datos), nil
 }
 
 // Única conexión a la red del programa, y solo al pulsar "Buscar actualización".
@@ -46,8 +89,9 @@ func buscarActualizacion() {
 	if err != nil {
 		mensaje = tr("No se pudo actualizar:") + " " + err.Error()
 	}
-	fyne.CurrentApp().SendNotification(fyne.NewNotification("tokens-monitor", mensaje))
+	pasoActualizacion.Set(mensaje)
 	if reiniciar {
+		time.Sleep(2 * time.Second) // que se llegue a leer antes de reiniciar
 		exe, _ := os.Executable()
 		exec.Command(exe).Start()
 		fyne.Do(fyne.CurrentApp().Quit)
@@ -67,11 +111,12 @@ func actualizarPrograma() (string, bool, error) {
 	}
 
 	nombre := nombreEjecutable()
-	programa, err := descargar(urlDe(ultima, nombre))
+	pasoActualizacion.Set(tr("Descargando") + " " + ultima.Version + "...")
+	programa, err := descargar(urlDe(ultima, nombre), true)
 	if err != nil {
 		return "", false, err
 	}
-	suma, err := descargar(urlDe(ultima, nombre+".sha256"))
+	suma, err := descargar(urlDe(ultima, nombre+".sha256"), false)
 	if err != nil {
 		return "", false, err
 	}
@@ -79,6 +124,7 @@ func actualizarPrograma() (string, bool, error) {
 	if !strings.HasPrefix(strings.TrimSpace(string(suma)), hex.EncodeToString(calculada[:])) {
 		return "", false, errors.New(tr("la descarga no coincide con su suma SHA-256"))
 	}
+	pasoActualizacion.Set(tr("Instalando") + " " + ultima.Version + "...")
 	if strings.HasSuffix(nombre, ".zip") {
 		programa, err = sacarDeLaApp(programa)
 		if err != nil {
@@ -88,7 +134,7 @@ func actualizarPrograma() (string, bool, error) {
 	if err := sustituir(programa); err != nil {
 		return "", false, err
 	}
-	return tr("Actualizado a") + " " + ultima.Version + ".", true, nil
+	return tr("Actualizado a") + " " + ultima.Version + ". " + tr("Reiniciando..."), true, nil
 }
 
 func nombreEjecutable() string {
@@ -124,7 +170,8 @@ func urlDe(r release, nombre string) string {
 	return ""
 }
 
-func descargar(url string) ([]byte, error) {
+// Con conBarra, la descarga mueve la barra de la ventana de actualización.
+func descargar(url string, conBarra bool) ([]byte, error) {
 	if url == "" {
 		return nil, errors.New(tr("la versión nueva no trae ejecutable para este sistema"))
 	}
@@ -141,11 +188,14 @@ func descargar(url string) ([]byte, error) {
 	if respuesta.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("%s %s", tr("GitHub respondió"), respuesta.Status)
 	}
+	if conBarra {
+		return io.ReadAll(io.TeeReader(respuesta.Body, &contador{total: respuesta.ContentLength}))
+	}
 	return io.ReadAll(respuesta.Body)
 }
 
 func descargarJSON(url string, destino any) error {
-	datos, err := descargar(url)
+	datos, err := descargar(url, false)
 	if err != nil {
 		return err
 	}
