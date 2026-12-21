@@ -221,3 +221,9 @@ func sumar(tabla map[string]int64, marca string, tokens int64) {
 		tabla[t.Local().Format("2006-01-02")] += tokens
 	}
 }
+
+// Una herramienta está instalada si existe su carpeta en el perfil del usuario (.claude o .codex).
+func instalado(carpeta string) bool {
+	_, err := os.Stat(filepath.Join(carpetaUsuario, carpeta))
+	return err == nil
+}

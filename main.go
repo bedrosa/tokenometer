@@ -123,30 +123,48 @@ func alternarInicio() {
 
 // ---- Ventana ----
 
+// Solo muestra las herramientas instaladas en este equipo (las que tienen su carpeta en el perfil).
 func vista(cupos [4]cupo) fyne.CanvasObject {
 	gris := theme.Color(theme.ColorNamePlaceHolder)
 	normal := theme.Color(theme.ColorNameForeground)
 	hoy := time.Now().Format("2006-01-02")
+	hayClaude := instalado(".claude")
+	hayCodex := instalado(".codex")
+	margen := layout.NewCustomPaddedLayout(18, 16, 22, 22)
 
-	// Tokens gastados en este equipo: hoy y en los últimos 7 días.
-	tokens := container.NewGridWithColumns(3,
-		texto("Tokens", gris, 12, false), numero("Claude", gris), numero("Codex", gris),
-		texto("Hoy", normal, 13, false), numero(abreviar(tokensClaude[hoy]), normal), numero(abreviar(tokensCodex[hoy]), normal),
-		texto("Últimos 7 días", normal, 13, false), numero(abreviar(tokensSemana(tokensClaude)), normal), numero(abreviar(tokensSemana(tokensCodex)), normal),
-	)
+	if !hayClaude && !hayCodex {
+		return container.New(margen, texto("No se ha encontrado Claude Code ni Codex en este equipo.", gris, 13, false))
+	}
 
-	return container.New(layout.NewCustomPaddedLayout(18, 16, 22, 22), container.NewVBox(
-		texto("Claude", theme.Color(theme.ColorNameForeground), 15, true),
-		fila("5 horas", cupos[0]),
-		fila("Semanal", cupos[1]),
-		hueco(10),
-		texto("Codex", theme.Color(theme.ColorNameForeground), 15, true),
-		fila("5 horas", cupos[2]),
-		fila("Semanal", cupos[3]),
-		hueco(6),
-		widget.NewSeparator(),
-		tokens,
-	))
+	contenido := container.NewVBox()
+	// Tokens gastados en este equipo: hoy y en los últimos 7 días, una columna por herramienta.
+	cabecera := []fyne.CanvasObject{texto("Tokens", gris, 12, false)}
+	filaHoy := []fyne.CanvasObject{texto("Hoy", normal, 13, false)}
+	filaSemana := []fyne.CanvasObject{texto("Últimos 7 días", normal, 13, false)}
+
+	if hayClaude {
+		contenido.Add(texto("Claude", normal, 15, true))
+		contenido.Add(fila("5 horas", cupos[0]))
+		contenido.Add(fila("Semanal", cupos[1]))
+		contenido.Add(hueco(10))
+		cabecera = append(cabecera, numero("Claude", gris))
+		filaHoy = append(filaHoy, numero(abreviar(tokensClaude[hoy]), normal))
+		filaSemana = append(filaSemana, numero(abreviar(tokensSemana(tokensClaude)), normal))
+	}
+	if hayCodex {
+		contenido.Add(texto("Codex", normal, 15, true))
+		contenido.Add(fila("5 horas", cupos[2]))
+		contenido.Add(fila("Semanal", cupos[3]))
+		contenido.Add(hueco(10))
+		cabecera = append(cabecera, numero("Codex", gris))
+		filaHoy = append(filaHoy, numero(abreviar(tokensCodex[hoy]), normal))
+		filaSemana = append(filaSemana, numero(abreviar(tokensSemana(tokensCodex)), normal))
+	}
+
+	tabla := append(append(cabecera, filaHoy...), filaSemana...)
+	contenido.Add(widget.NewSeparator())
+	contenido.Add(container.NewGridWithColumns(len(cabecera), tabla...))
+	return container.New(margen, contenido)
 }
 
 // Texto alineado a la derecha, para las columnas de la tabla de tokens.
