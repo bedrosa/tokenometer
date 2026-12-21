@@ -37,9 +37,9 @@ var (
 
 func main() {
 	borrarVersionVieja()
-	os.Setenv("FYNE_SCALE", "0.77") // ventana algo más pequeña que el tamaño estándar de Fyne
-	aplicacion = app.NewWithID("tokens-monitor")
-	aplicacion.SetIcon(icono()) // también lo usa la bandeja
+	os.Setenv("FYNE_SCALE", "0.77")              // ventana algo más pequeña que el tamaño estándar de Fyne
+	aplicacion = app.NewWithID("tokens-monitor") // nombre anterior del programa: ahí están las preferencias y el historial
+	aplicacion.SetIcon(icono())                  // también lo usa la bandeja
 	bandeja = aplicacion.(desktop.App)
 	idioma = idiomaInicial()
 	escala = escalaInicial()
@@ -88,7 +88,7 @@ func ocultarVentana() {
 // La primera lectura es la más larga: se hace al arrancar para que el primer clic sea rápido.
 // Después solo se lee al abrir la ventana, y solo lo nuevo.
 func alArrancar() {
-	systray.SetTooltip("tokens-monitor")
+	systray.SetTooltip("Tokenometer")
 	cargarHistorial()
 	leerTodo()
 	revisarCambio()
@@ -129,7 +129,7 @@ func construirMenu() {
 	salir := fyne.NewMenuItem(tr("Salir"), aplicacion.Quit)
 	salir.IsQuit = true
 
-	bandeja.SetSystemTrayMenu(fyne.NewMenu("tokens-monitor",
+	bandeja.SetSystemTrayMenu(fyne.NewMenu("Tokenometer",
 		inicio,
 		idiomas,
 		tamano,

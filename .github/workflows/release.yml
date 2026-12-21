@@ -26,9 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, flags: "-H windowsgui", fichero: tokens-monitor-windows.exe }
-          - { runner: macos-latest, flags: "", fichero: tokens-monitor-macos.zip }
-          - { runner: ubuntu-latest, flags: "", fichero: tokens-monitor-linux }
+          - { runner: windows-latest, flags: "-H windowsgui", fichero: tokenometer-windows.exe, antiguo: tokens-monitor-windows.exe }
+          - { runner: macos-latest, flags: "", fichero: tokenometer-macos.zip }
+          - { runner: ubuntu-latest, flags: "", fichero: tokenometer-linux, antiguo: tokens-monitor-linux }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -47,22 +47,22 @@ jobs:
       - if: runner.os != 'macOS'
         run: go build -trimpath -ldflags "$LDFLAGS" -o ${{ matrix.fichero }} .
       # En Mac se compila para chip M (arm64) y para Intel (amd64), y se unen en un solo ejecutable
-      # que funciona en los dos. Se entrega como aplicación (tokens-monitor.app) dentro de un zip, que
+      # que funciona en los dos. Se entrega como aplicación (Tokenometer.app) dentro de un zip, que
       # conserva el permiso de ejecución. La firma es local (sin cuenta de Apple), así que macOS avisa la primera vez.
       - if: runner.os == 'macOS'
         run: |
-          GOARCH=arm64 CC=clang go build -trimpath -ldflags "$LDFLAGS" -o tokens-monitor-arm64 .
-          GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags "$LDFLAGS" -o tokens-monitor-amd64 .
-          mkdir -p tokens-monitor.app/Contents/MacOS
-          lipo -create -output tokens-monitor.app/Contents/MacOS/tokens-monitor tokens-monitor-arm64 tokens-monitor-amd64
-          cp macos/Info.plist tokens-monitor.app/Contents/
-          codesign --force --deep --sign - tokens-monitor.app
-          ditto -c -k --keepParent tokens-monitor.app ${{ matrix.fichero }}
+          GOARCH=arm64 CC=clang go build -trimpath -ldflags "$LDFLAGS" -o tokenometer-arm64 .
+          GOARCH=amd64 CC="clang -arch x86_64" go build -trimpath -ldflags "$LDFLAGS" -o tokenometer-amd64 .
+          mkdir -p Tokenometer.app/Contents/MacOS
+          lipo -create -output Tokenometer.app/Contents/MacOS/tokenometer tokenometer-arm64 tokenometer-amd64
+          cp macos/Info.plist Tokenometer.app/Contents/
+          codesign --force --deep --sign - Tokenometer.app
+          ditto -c -k --keepParent Tokenometer.app ${{ matrix.fichero }}
       # Comprueba en Linux que el programa arranca y sigue abierto a los 15 segundos. Las máquinas
       # de GitHub con Windows y Mac no tienen OpenGL, así que ahí no puede arrancar.
       - if: runner.os == 'Linux'
         run: |
-          xvfb-run -a dbus-run-session ./tokens-monitor-linux &
+          xvfb-run -a dbus-run-session ./tokenometer-linux &
           sleep 15
           kill -0 $!
       # Suma SHA-256 que el programa comprueba antes de sustituirse.
@@ -70,12 +70,24 @@ jobs:
       - run: gh release upload --clobber "$GITHUB_REF_NAME" ${{ matrix.fichero }} ${{ matrix.fichero }}.sha256
         env:
           GH_TOKEN: ${{ github.token }}
-      # Las copias de Mac hasta la v1.14 buscan un zip por tipo de chip: se les da el mismo, que vale para los dos.
+      # Las copias hasta la v1.17.2, cuando el programa se llamaba tokens-monitor, buscan el fichero con
+      # el nombre antiguo: se les sube el mismo con ese nombre para que puedan actualizarse.
+      - if: runner.os != 'macOS'
+        run: |
+          cp ${{ matrix.fichero }} ${{ matrix.antiguo }}
+          sha256sum ${{ matrix.antiguo }} > ${{ matrix.antiguo }}.sha256
+          gh release upload --clobber "$GITHUB_REF_NAME" ${{ matrix.antiguo }} ${{ matrix.antiguo }}.sha256
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # En Mac buscan además el ejecutable dentro de tokens-monitor.app, y las de hasta la v1.14, un zip por tipo de chip.
       - if: runner.os == 'macOS'
         run: |
-          for nombre in tokens-monitor-macos-arm64.zip tokens-monitor-macos-intel.zip; do
-            cp tokens-monitor-macos.zip $nombre
-            cp tokens-monitor-macos.zip.sha256 $nombre.sha256
+          mkdir -p antiguo/tokens-monitor.app/Contents/MacOS
+          cp Tokenometer.app/Contents/MacOS/tokenometer antiguo/tokens-monitor.app/Contents/MacOS/tokens-monitor
+          ditto -c -k --keepParent antiguo/tokens-monitor.app antiguo.zip
+          for nombre in tokens-monitor-macos.zip tokens-monitor-macos-arm64.zip tokens-monitor-macos-intel.zip; do
+            cp antiguo.zip $nombre
+            shasum -a 256 $nombre > $nombre.sha256
             gh release upload --clobber "$GITHUB_REF_NAME" $nombre $nombre.sha256
           done
         env:

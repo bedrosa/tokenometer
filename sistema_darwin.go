@@ -50,6 +50,7 @@ func colocar(contexto any) {
 }
 
 // Arranque con macOS: un LaunchAgent del usuario.
+// Con el nombre anterior del programa (tokens-monitor), para no perder el inicio ya activado.
 var ficheroInicio = filepath.Join(carpetaUsuario, "Library", "LaunchAgents", "tokens-monitor.plist")
 
 func inicioActivado() bool {

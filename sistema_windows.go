@@ -73,6 +73,8 @@ func colocar(contexto any) {
 // Arranque con Windows: valor en HKCU\...\Run.
 const claveInicio = `Software\Microsoft\Windows\CurrentVersion\Run`
 
+// La entrada del registro conserva el nombre anterior del programa (TokensMonitor),
+// para no perder el inicio ya activado.
 func inicioActivado() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, claveInicio, registry.QUERY_VALUE)
 	if err != nil {

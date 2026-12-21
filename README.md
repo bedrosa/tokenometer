@@ -1,11 +1,11 @@
-# tokens-monitor
+# Tokenometer
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
 ![Ventana del monitor junto a su icono en la bandeja de Windows](docs/ventana.png)
 
 - **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy y de la semana del cupo (desde su último reinicio), con lo que costarían en euros si se pagaran por API. Los tokens son los de este equipo; el porcentaje del cupo es el de toda la cuenta. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Lee los datos al abrirse y se cierra al hacer clic fuera; mientras no la abres, no lee nada. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
-- **Ver detalle**, al pie de la ventana: tokens y coste por modelo (hoy, 7 o 30 días), separados en entrada, escritura y lectura de caché y salida, y un calendario con un círculo por día, mayor cuanto más se gastó (en coste o en tokens). Al pulsar un día sale su desglose.
+- **Ver detalle**, al pie de la ventana: tokens y coste por modelo (hoy, 7 o 30 días, 6 meses o un año), separados en entrada, escritura y lectura de caché y salida, y un calendario con un círculo por día, mayor cuanto más se gastó. Al pasar el ratón por un día sale su desglose.
 - **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Tamaño (de la letra y las ventanas), Buscar actualización y Salir.
 
 ![Ventana de detalle con el calendario](docs/detalle.png)
@@ -16,17 +16,17 @@ Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo 
 
 | Sistema | Fichero |
 |---|---|
-| Windows | `tokens-monitor-windows.exe` |
-| Mac (chip M o Intel) | `tokens-monitor-macos.zip` |
-| Linux | `tokens-monitor-linux` |
+| Windows | `tokenometer-windows.exe` |
+| Mac (chip M o Intel) | `tokenometer-macos.zip` |
+| Linux | `tokenometer-linux` |
 
 - **Windows:** como no está firmado, Windows avisa. Pulsa *Más información* > *Ejecutar de todas formas*.
-- **Mac:** descomprime el zip y abre `tokens-monitor.app` (puedes moverla a Aplicaciones). La primera vez macOS la bloquea porque no está firmada por Apple: ve a *Ajustes del Sistema* > *Privacidad y seguridad* y pulsa *Abrir igualmente*. Después se abre con doble clic.
+- **Mac:** descomprime el zip y abre `Tokenometer.app` (puedes moverla a Aplicaciones). La primera vez macOS la bloquea porque no está firmada por Apple: ve a *Ajustes del Sistema* > *Privacidad y seguridad* y pulsa *Abrir igualmente*. Después se abre con doble clic.
 - **Linux:** desde una terminal, en la carpeta de descarga:
 
   ```
-  chmod +x tokens-monitor-linux
-  ./tokens-monitor-linux &
+  chmod +x tokenometer-linux
+  ./tokenometer-linux &
   ```
 
   En Linux el escritorio tiene que mostrar iconos de bandeja (en GNOME, con la extensión AppIndicator).

@@ -48,6 +48,7 @@ func colocar(contexto any) {
 }
 
 // Arranque con Linux: entrada de autostart del escritorio (XDG).
+// Con el nombre anterior del programa (tokens-monitor), para no perder el inicio ya activado.
 var ficheroInicio = filepath.Join(carpetaUsuario, ".config", "autostart", "tokens-monitor.desktop")
 
 func inicioActivado() bool {
@@ -61,7 +62,7 @@ func cambiarInicio(activar bool) {
 		return
 	}
 	exe, _ := os.Executable()
-	entrada := "[Desktop Entry]\nType=Application\nName=tokens-monitor\nExec=\"" + exe + "\"\n"
+	entrada := "[Desktop Entry]\nType=Application\nName=Tokenometer\nExec=\"" + exe + "\"\n"
 	os.MkdirAll(filepath.Dir(ficheroInicio), 0755)
 	os.WriteFile(ficheroInicio, []byte(entrada), 0644)
 }

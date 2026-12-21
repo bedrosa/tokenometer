@@ -1,4 +1,4 @@
-module tokens-monitor
+module tokenometer
 
 go 1.27.5
 

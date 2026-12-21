@@ -1,5 +1,7 @@
 *.exe
 /tokens-monitor
 /tokens-monitor-*
+/tokenometer
+/tokenometer-*
 *.viejo
 *.nuevo

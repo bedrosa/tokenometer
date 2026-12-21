@@ -40,7 +40,7 @@ type usoModelo struct {
 func abrirDetalle() {
 	ocultarVentana()
 	if detalle == nil {
-		detalle = aplicacion.NewWindow("tokens-monitor")
+		detalle = aplicacion.NewWindow("Tokenometer")
 		detalle.SetCloseIntercept(ocultarDetalle)
 	}
 	detalle.Resize(fyne.NewSize(760*escala, 600*escala))

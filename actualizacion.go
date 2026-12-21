@@ -52,7 +52,7 @@ type release struct {
 
 func alPulsarActualizacion() {
 	if ventanaActualizacion == nil {
-		ventanaActualizacion = aplicacion.NewWindow("tokens-monitor")
+		ventanaActualizacion = aplicacion.NewWindow("Tokenometer")
 		ventanaActualizacion.SetFixedSize(true)
 		ventanaActualizacion.SetCloseIntercept(ocultarActualizacion)
 	}
@@ -158,21 +158,21 @@ func esMasNueva(nueva, actual string) bool {
 
 func nombreEjecutable() string {
 	if runtime.GOOS == "windows" {
-		return "tokens-monitor-windows.exe"
+		return "tokenometer-windows.exe"
 	}
 	if runtime.GOOS == "darwin" {
-		return "tokens-monitor-macos.zip" // un solo ejecutable para chip M e Intel
+		return "tokenometer-macos.zip" // un solo ejecutable para chip M e Intel
 	}
-	return "tokens-monitor-linux"
+	return "tokenometer-linux"
 }
 
-// En Mac la release es un zip con tokens-monitor.app: se usa solo el ejecutable de dentro.
+// En Mac la release es un zip con Tokenometer.app: se usa solo el ejecutable de dentro.
 func sacarDeLaApp(datos []byte) ([]byte, error) {
 	archivo, err := zip.NewReader(bytes.NewReader(datos), int64(len(datos)))
 	if err != nil {
 		return nil, err
 	}
-	f, err := archivo.Open("tokens-monitor.app/Contents/MacOS/tokens-monitor")
+	f, err := archivo.Open("Tokenometer.app/Contents/MacOS/tokenometer")
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +198,7 @@ func descargar(url string, conBarra bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	peticion.Header.Set("User-Agent", "tokens-monitor")
+	peticion.Header.Set("User-Agent", "tokenometer")
 	respuesta, err := clienteWeb.Do(peticion)
 	if err != nil {
 		return nil, err
