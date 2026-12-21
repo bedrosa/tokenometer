@@ -22,7 +22,7 @@ type tarifa struct {
 // Fuentes (consultadas el 2026-12-21):
 // https://platform.claude.com/docs/en/about-claude/pricing
 // https://developers.openai.com/api/docs/pricing
-// Un modelo que no esté aquí no se cuenta en el coste: el detalle lo marca como "sin precio".
+// Un modelo que no esté aquí no se cuenta en el coste: en el detalle sale con un guion en el coste.
 // Una action semanal compara estos precios con las páginas oficiales (precios_test.go).
 var tarifas = map[string]tarifa{
 	"claude-fable-5-2":  {normal: precio{8, 10, 16, 0.20, 40}},

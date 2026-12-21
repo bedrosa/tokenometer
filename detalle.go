@@ -78,8 +78,6 @@ func pintarModelos() {
 	if instalado(".codex") {
 		objetos = append(objetos, hueco(8), tablaModelos("codex", "Codex"))
 	}
-	objetos = append(objetos, hueco(8), texto(tr("Sin precio: modelo sin tarifa pública de API. Sus tokens se cuentan, pero no su coste."),
-		theme.Color(theme.ColorNamePlaceHolder), 11, false))
 	contenidoModelos.Objects = objetos
 	contenidoModelos.Refresh()
 }
@@ -136,7 +134,7 @@ func filaModelo(nombre string, u uso, tienePrecio, negrita bool) []fyne.CanvasOb
 	normal := theme.Color(theme.ColorNameForeground)
 	coste := formatoCoste(u.Dolares)
 	if !tienePrecio {
-		coste = tr("sin precio")
+		coste = "—" // modelo sin precio público: sus tokens se cuentan, su coste no
 	}
 	celdas := []fyne.CanvasObject{texto(nombre, normal, 13, negrita)}
 	for _, n := range []int64{u.Entrada, u.Escritura, u.Lectura, u.Salida} {
@@ -253,7 +251,7 @@ func resumenDia() fyne.CanvasObject {
 	for _, f := range filas {
 		coste := formatoCoste(f.uso.Dolares)
 		if !f.tienePrecio {
-			coste = tr("sin precio")
+			coste = "—" // modelo sin precio público: sus tokens se cuentan, su coste no
 		}
 		celdas = append(celdas, texto(f.modelo, normal, 13, false), numero(abreviar(f.uso.tokens()), normal), numero(coste, gris))
 	}
