@@ -8,9 +8,7 @@ import (
 	"fmt"
 	"image/color"
 	"image/png"
-	"maps"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
@@ -85,15 +83,17 @@ func ocultarVentana() {
 	}
 }
 
-// La primera lectura es la más larga (8 días de ficheros): se hace al arrancar para que
-// el primer clic sea rápido. Después solo se lee al abrir la ventana, y solo lo nuevo.
+// La primera lectura es la más larga: se hace al arrancar para que el primer clic sea rápido.
+// Después solo se lee al abrir la ventana, y solo lo nuevo.
 func alArrancar() {
 	systray.SetTooltip("tokens-monitor")
+	cargarHistorial()
 	leerTodo()
 	revisarCambio()
 }
 
 func actualizar() {
+	borrarVersionVieja() // al arrancar tras actualizarse, la anterior aún se estaba cerrando
 	leerTodo()
 	revisarCambio()
 	cupos := [4]cupo{claude5h, claudeSemanal, codex5h, codexSemanal}
@@ -136,7 +136,6 @@ func alternarInicio() {
 func vista(cupos [4]cupo) fyne.CanvasObject {
 	gris := theme.Color(theme.ColorNamePlaceHolder)
 	normal := theme.Color(theme.ColorNameForeground)
-	hoy := time.Now().Format("2006-01-02")
 	hayClaude := instalado(".claude")
 	hayCodex := instalado(".codex")
 	margen := layout.NewCustomPaddedLayout(18, 16, 22, 22)
@@ -157,8 +156,8 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		contenido.Add(fila(tr("Semanal"), cupos[1]))
 		contenido.Add(hueco(10))
 		cabecera = append(cabecera, numero("Claude", gris))
-		filaHoy = append(filaHoy, celda(tokensClaude[hoy], costeClaude[hoy]))
-		filaSemana = append(filaSemana, celda(tokensSemana(tokensClaude), costeSemana(costeClaude)))
+		filaHoy = append(filaHoy, celda(usoDesde("claude", haceDias(1))))
+		filaSemana = append(filaSemana, celda(usoDesde("claude", haceDias(7))))
 	}
 	if hayCodex {
 		contenido.Add(texto("Codex", normal, 15, true))
@@ -166,17 +165,16 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		contenido.Add(fila(tr("Semanal"), cupos[3]))
 		contenido.Add(hueco(10))
 		cabecera = append(cabecera, numero("Codex", gris))
-		filaHoy = append(filaHoy, celda(tokensCodex[hoy], costeCodex[hoy]))
-		filaSemana = append(filaSemana, celda(tokensSemana(tokensCodex), costeSemana(costeCodex)))
+		filaHoy = append(filaHoy, celda(usoDesde("codex", haceDias(1))))
+		filaSemana = append(filaSemana, celda(usoDesde("codex", haceDias(7))))
 	}
 
 	tabla := append(append(cabecera, filaHoy...), filaSemana...)
 	contenido.Add(widget.NewSeparator())
 	contenido.Add(container.NewGridWithColumns(len(cabecera), tabla...))
-	if len(modelosSinPrecio) > 0 {
-		sinPrecio := strings.Join(slices.Sorted(maps.Keys(modelosSinPrecio)), ", ")
-		contenido.Add(texto(tr("Sin precio, no cuenta en el coste:")+" "+sinPrecio, gris, 11, false))
-	}
+	verDetalle := widget.NewButton(tr("Ver detalle"), abrirDetalle)
+	verDetalle.Importance = widget.LowImportance
+	contenido.Add(container.NewHBox(layout.NewSpacer(), verDetalle))
 	return container.New(margen, contenido)
 }
 
@@ -188,30 +186,12 @@ func numero(contenido string, c color.Color) *canvas.Text {
 }
 
 // Tokens y, en gris, su coste estimado por API, alineados a la derecha.
-func celda(tokens int64, dolares float64) fyne.CanvasObject {
+func celda(u uso) fyne.CanvasObject {
 	return container.NewHBox(
 		layout.NewSpacer(),
-		texto(abreviar(tokens), theme.Color(theme.ColorNameForeground), 13, false),
-		texto(formatoCoste(dolares), theme.Color(theme.ColorNamePlaceHolder), 12, false),
+		texto(abreviar(u.tokens()), theme.Color(theme.ColorNameForeground), 13, false),
+		texto(formatoCoste(u.Dolares), theme.Color(theme.ColorNamePlaceHolder), 12, false),
 	)
-}
-
-// Coste de los últimos 7 días, hoy incluido.
-func costeSemana(tabla map[string]float64) float64 {
-	var total float64
-	for i := 0; i < 7; i++ {
-		total += tabla[time.Now().AddDate(0, 0, -i).Format("2006-01-02")]
-	}
-	return total
-}
-
-// Tokens de los últimos 7 días, hoy incluido.
-func tokensSemana(tabla map[string]int64) int64 {
-	var total int64
-	for i := 0; i < 7; i++ {
-		total += tabla[time.Now().AddDate(0, 0, -i).Format("2006-01-02")]
-	}
-	return total
 }
 
 func texto(contenido string, c color.Color, tamano float32, negrita bool) *canvas.Text {

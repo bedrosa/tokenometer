@@ -27,12 +27,8 @@ type fichero struct {
 var (
 	carpetaUsuario, _ = os.UserHomeDir()
 
-	ficheros     = map[string]*fichero{}
-	idsClaude    = map[string]bool{}
-	tokensClaude = map[string]int64{} // por día local, "2006-01-02"
-	tokensCodex  = map[string]int64{}
-	costeClaude  = map[string]float64{} // dólares por día, ver precios.go
-	costeCodex   = map[string]float64{}
+	ficheros  = map[string]*fichero{}
+	idsClaude = map[string]bool{}
 
 	claude5h, claudeSemanal, codex5h, codexSemanal cupo
 	fechaCupoCodex                                 string
@@ -103,9 +99,13 @@ type ventanaClaude struct {
 	Reinicio   string  `json:"resets_at"` // fecha ISO
 }
 
+// Si aún no hay historial guardado se leen todos los registros; después, los ficheros
+// cambiados en los últimos 8 días, para no perder el último cupo semanal de Codex.
 func leerTodo() {
-	// Se miran 8 días para no perder el último cupo semanal de Codex.
 	limite := time.Now().AddDate(0, 0, -8)
+	if len(historial) == 0 {
+		limite = time.Time{}
+	}
 	leerCarpeta(filepath.Join(carpetaUsuario, ".claude", "projects"), limite, lineaDeClaude)
 	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)
 
@@ -115,6 +115,7 @@ func leerTodo() {
 		claude5h = cupoClaude(estado.Cache.Uso.CincoHoras)
 		claudeSemanal = cupoClaude(estado.Cache.Uso.Semanal)
 	}
+	guardarHistorial()
 }
 
 func leerCarpeta(carpeta string, limite time.Time, procesar func([]byte, *fichero)) {
@@ -182,10 +183,9 @@ func lineaDeClaude(linea []byte, _ *fichero) {
 	}
 	idsClaude[id] = true
 	u := l.Message.Usage
-	d := dia(l.Timestamp)
-	tokensClaude[d] += u.Entrada + u.CacheEscrita + u.CacheLeida + u.Salida
 	unaHora := u.Escrituras.UnaHora
-	costeClaude[d] += costeDolares(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
+	dolares := costeDolares(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
+	anotar(clave{"claude", dia(l.Timestamp), l.Message.Modelo}, uso{u.Entrada, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
 }
 
 func lineaDeCodex(linea []byte, estado *fichero) {
@@ -219,9 +219,9 @@ func lineaDeCodex(linea []byte, estado *fichero) {
 	}
 	estado.ultimoTotal = info.Total.Tokens
 	u := info.Ultimo
-	d := dia(l.Timestamp)
-	tokensCodex[d] += u.Entrada + u.Salida
-	costeCodex[d] += costeDolares(estado.modelo, u.Entrada-u.CacheLeida-u.CacheEscrita, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
+	sinCache := u.Entrada - u.CacheLeida - u.CacheEscrita
+	dolares := costeDolares(estado.modelo, sinCache, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
+	anotar(clave{"codex", dia(l.Timestamp), estado.modelo}, uso{sinCache, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
 }
 
 func cupoCodex(v *ventanaCodex) cupo {
@@ -242,7 +242,7 @@ func cupoClaude(v *ventanaClaude) cupo {
 // Día local de una marca de tiempo ISO, como "2006-01-02".
 func dia(marca string) string {
 	t, _ := time.Parse(time.RFC3339, marca)
-	return t.Local().Format("2006-01-02")
+	return t.Local().Format(formatoDia)
 }
 
 // Una herramienta está instalada si existe su carpeta en el perfil del usuario (.claude o .codex).

@@ -22,7 +22,7 @@ type tarifa struct {
 // Fuentes (consultadas el 2026-12-21):
 // https://platform.claude.com/docs/en/about-claude/pricing
 // https://developers.openai.com/api/docs/pricing
-// Un modelo que no esté aquí no se cuenta en el coste: la ventana lo avisa (modelosSinPrecio).
+// Un modelo que no esté aquí no se cuenta en el coste: el detalle lo marca como "sin precio".
 // Una action semanal compara estos precios con las páginas oficiales (precios_test.go).
 var tarifas = map[string]tarifa{
 	"claude-fable-5-2":  {normal: precio{8, 10, 16, 0.20, 40}},
@@ -40,16 +40,10 @@ var tarifas = map[string]tarifa{
 	"gpt-6-astra":   {normal: precio{10, 12.50, 25, 1, 50}, larga: precio{20, 25, 50, 2, 75}, umbral: 272000},
 }
 
-// Modelos usados que no están en tarifas.
-var modelosSinPrecio = map[string]bool{}
-
 // Coste en dólares de una petición. Se pasa a euros al mostrarlo (ver cambio.go).
 func costeDolares(modelo string, entrada, escrituraCorta, escrituraLarga, lectura, salida int64) float64 {
 	t, conocido := tarifas[modelo]
 	if !conocido {
-		if modelo != "" && entrada+escrituraCorta+escrituraLarga+lectura+salida > 0 {
-			modelosSinPrecio[modelo] = true
-		}
 		return 0
 	}
 	p := t.normal

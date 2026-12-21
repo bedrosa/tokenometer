@@ -5,6 +5,7 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 ![Ventana del monitor junto a su icono en la bandeja de Windows](docs/ventana.png)
 
 - **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy y de los últimos 7 días, con lo que costarían en euros si se pagaran por API. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Lee los datos al abrirse y se cierra al hacer clic fuera; mientras no la abres, no lee nada. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
+- **Ver detalle**, al pie de la ventana: tokens y coste por modelo (hoy, 7 o 30 días), separados en entrada, escritura y lectura de caché y salida, y un calendario con un círculo por día, mayor cuanto más se gastó (en coste o en tokens). Al pulsar un día sale su desglose.
 - **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Buscar actualización y Salir.
 
 ## Instalar
@@ -36,7 +37,9 @@ No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el 
 - `~/.claude/projects` y `~/.codex/sessions`: tokens, y cupo de Codex.
 - `~/.claude.json`: cupo de Claude. Solo existe con suscripción y se actualiza cuando Claude Code lo consulta.
 
-El coste es una estimación con los precios públicos de la API de cada modelo (en [precios.go](precios.go), con su fecha) y el cambio dólar-euro de referencia del Banco Central Europeo. Los modelos que no están en `precios.go`, como `codex-auto-review`, que no tiene precio público, no se cuentan, y la ventana lo indica. Cada lunes una [action](.github/workflows/precios.yml) compara `precios.go` con las páginas oficiales y abre un issue si algún precio ha cambiado.
+Guarda en su carpeta de datos un `historial.json` con los totales por día y modelo (solo números), para que el calendario no pierda días cuando Claude Code borra sus registros antiguos (por defecto, a los 30 días).
+
+El coste es una estimación con los precios públicos de la API de cada modelo (en [precios.go](precios.go), con su fecha) y el cambio dólar-euro de referencia del Banco Central Europeo. Los modelos que no están en `precios.go`, como `codex-auto-review`, que no tiene precio público, no se cuentan, y el detalle los marca como "sin precio". Cada lunes una [action](.github/workflows/precios.yml) compara `precios.go` con las páginas oficiales y abre un issue si algún precio ha cambiado.
 
 No lee credenciales. Se conecta a la red solo para dos cosas: descargar una vez al día el [cambio del BCE](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml) (sin conexión usa el último guardado, y si nunca lo ha tenido muestra el coste en dólares), y al pulsar **Buscar actualización**, que consulta la última release de este repositorio y, si hay una nueva, descarga el ejecutable, comprueba su SHA-256 y se reinicia con él.
 
