@@ -12,7 +12,8 @@ jobs:
   crear:
     runs-on: ubuntu-latest
     steps:
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes ""
+      # Al relanzar (GitHub cancela a veces las de Mac por falta de máquinas) la release ya existe.
+      - run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes ""
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -55,6 +56,6 @@ jobs:
           ditto -c -k --keepParent tokens-monitor.app ${{ matrix.fichero }}
       # Suma SHA-256 que el programa comprueba antes de sustituirse.
       - run: (sha256sum ${{ matrix.fichero }} || shasum -a 256 ${{ matrix.fichero }}) > ${{ matrix.fichero }}.sha256
-      - run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.fichero }} ${{ matrix.fichero }}.sha256
+      - run: gh release upload --clobber "$GITHUB_REF_NAME" ${{ matrix.fichero }} ${{ matrix.fichero }}.sha256
         env:
           GH_TOKEN: ${{ github.token }}
