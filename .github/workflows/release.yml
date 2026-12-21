@@ -24,10 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", binario: tokens-monitor-windows.exe, fichero: tokens-monitor-windows.exe, arrancar: "" }
-          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-arm64.zip, arrancar: "tokens-monitor.app/Contents/MacOS/tokens-monitor" }
-          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-intel.zip, arrancar: "tokens-monitor.app/Contents/MacOS/tokens-monitor" }
-          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", binario: tokens-monitor-linux, fichero: tokens-monitor-linux, arrancar: "xvfb-run -a dbus-run-session ./tokens-monitor-linux" }
+          - { runner: windows-latest, goos: windows, goarch: amd64, cc: "gcc", flags: "-H windowsgui", binario: tokens-monitor-windows.exe, fichero: tokens-monitor-windows.exe }
+          - { runner: macos-latest, goos: darwin, goarch: arm64, cc: "clang", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-arm64.zip }
+          - { runner: macos-latest, goos: darwin, goarch: amd64, cc: "clang -arch x86_64", flags: "", binario: tokens-monitor, fichero: tokens-monitor-macos-intel.zip }
+          - { runner: ubuntu-latest, goos: linux, goarch: amd64, cc: "gcc", flags: "", binario: tokens-monitor-linux, fichero: tokens-monitor-linux }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
@@ -55,11 +55,11 @@ jobs:
           cp macos/Info.plist tokens-monitor.app/Contents/
           codesign --force --deep --sign - tokens-monitor.app
           ditto -c -k --keepParent tokens-monitor.app ${{ matrix.fichero }}
-      # Comprueba que el programa arranca y sigue abierto a los 15 segundos. En Windows se prueba
-      # a mano, y las máquinas de GitHub con Windows no tienen OpenGL para abrirlo.
-      - if: matrix.arrancar != ''
+      # Comprueba en Linux que el programa arranca y sigue abierto a los 15 segundos. Las máquinas
+      # de GitHub con Windows y Mac no tienen OpenGL, así que ahí no puede arrancar.
+      - if: runner.os == 'Linux'
         run: |
-          ${{ matrix.arrancar }} &
+          xvfb-run -a dbus-run-session ./tokens-monitor-linux &
           sleep 15
           kill -0 $!
       # Suma SHA-256 que el programa comprueba antes de sustituirse.

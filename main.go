@@ -42,6 +42,8 @@ func main() {
 	aplicacion.SetIcon(icono()) // también lo usa la bandeja
 	bandeja = aplicacion.(desktop.App)
 	idioma = idiomaInicial()
+	escala = escalaInicial()
+	aplicacion.Settings().SetTheme(tema{})
 	construirMenu()
 
 	// Clic izquierdo: abre y cierra la ventana con el resumen.
@@ -110,6 +112,12 @@ func construirMenu() {
 	english.Checked = idioma == "en"
 	idiomas := fyne.NewMenuItem(tr("Idioma"), nil)
 	idiomas.ChildMenu = fyne.NewMenu("", espanol, english)
+	tamano := fyne.NewMenuItem(tr("Tamaño"), nil)
+	tamano.ChildMenu = fyne.NewMenu("",
+		opcionTamano("Pequeño", 0.85, elegirPequeno),
+		opcionTamano("Normal", 1, elegirNormal),
+		opcionTamano("Grande", 1.2, elegirGrande),
+		opcionTamano("Muy grande", 1.4, elegirMuyGrande))
 	numeroVersion := fyne.NewMenuItem(tr("Versión")+" "+version, nil)
 	numeroVersion.Disabled = true
 	salir := fyne.NewMenuItem(tr("Salir"), aplicacion.Quit)
@@ -118,6 +126,7 @@ func construirMenu() {
 	bandeja.SetSystemTrayMenu(fyne.NewMenu("tokens-monitor",
 		inicio,
 		idiomas,
+		tamano,
 		fyne.NewMenuItemSeparator(),
 		numeroVersion,
 		fyne.NewMenuItem(tr("Buscar actualización"), alPulsarActualizacion),
@@ -138,7 +147,7 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 	normal := theme.Color(theme.ColorNameForeground)
 	hayClaude := instalado(".claude")
 	hayCodex := instalado(".codex")
-	margen := layout.NewCustomPaddedLayout(18, 16, 22, 22)
+	margen := layout.NewCustomPaddedLayout(18*escala, 16*escala, 22*escala, 22*escala)
 
 	if !hayClaude && !hayCodex {
 		return container.New(margen, texto(tr("No se ha encontrado Claude Code ni Codex en este equipo."), gris, 13, false))
@@ -196,14 +205,14 @@ func celda(u uso) fyne.CanvasObject {
 
 func texto(contenido string, c color.Color, tamano float32, negrita bool) *canvas.Text {
 	t := canvas.NewText(contenido, c)
-	t.TextSize = tamano
+	t.TextSize = tamano * escala
 	t.TextStyle.Bold = negrita
 	return t
 }
 
 func hueco(alto float32) fyne.CanvasObject {
 	r := canvas.NewRectangle(color.Transparent)
-	r.SetMinSize(fyne.NewSize(0, alto))
+	r.SetMinSize(fyne.NewSize(0, alto*escala))
 	return r
 }
 
@@ -235,7 +244,7 @@ type barra struct {
 }
 
 func (b *barra) MinSize(_ []fyne.CanvasObject) fyne.Size {
-	return fyne.NewSize(320, 8)
+	return fyne.NewSize(320*escala, 8*escala)
 }
 
 func (b *barra) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {

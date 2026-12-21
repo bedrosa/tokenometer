@@ -12,6 +12,11 @@ var ingles = map[string]string{
 	// Menú
 	"Iniciar con el sistema": "Start with the system",
 	"Idioma":                 "Language",
+	"Tamaño":                 "Size",
+	"Pequeño":                "Small",
+	"Normal":                 "Normal",
+	"Grande":                 "Large",
+	"Muy grande":             "Extra large",
 	"Versión":                "Version",
 	"Buscar actualización":   "Check for updates",
 	"Salir":                  "Quit",

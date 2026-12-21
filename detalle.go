@@ -42,15 +42,15 @@ func abrirDetalle() {
 	if detalle == nil {
 		detalle = aplicacion.NewWindow("tokens-monitor")
 		detalle.SetCloseIntercept(ocultarDetalle)
-		detalle.Resize(fyne.NewSize(760, 600))
 	}
+	detalle.Resize(fyne.NewSize(760*escala, 600*escala))
 	hoy := time.Now()
 	mesVisto = time.Date(hoy.Year(), hoy.Month(), 1, 0, 0, 0, 0, time.Local)
 	diaElegido = hoy.Format(formatoDia)
 	pintarModelos()
 	pintarCalendario()
 
-	margen := layout.NewCustomPaddedLayout(12, 12, 16, 16)
+	margen := layout.NewCustomPaddedLayout(12*escala, 12*escala, 16*escala, 16*escala)
 	detalle.SetContent(container.NewAppTabs(
 		container.NewTabItem(tr("Modelos"), container.NewVScroll(container.New(margen, contenidoModelos))),
 		container.NewTabItem(tr("Calendario"), container.NewVScroll(container.New(margen, contenidoCalendario))),
@@ -310,7 +310,7 @@ type burbuja struct {
 }
 
 func (b *burbuja) MinSize(_ []fyne.CanvasObject) fyne.Size {
-	return fyne.NewSize(64, 52)
+	return fyne.NewSize(64*escala, 52*escala)
 }
 
 func (b *burbuja) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {
