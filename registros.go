@@ -20,7 +20,8 @@ type cupo struct {
 // Lo ya leído de cada fichero, para leer solo lo nuevo en cada pasada.
 type fichero struct {
 	posicion    int64
-	ultimoTotal int64 // Codex: para descartar eventos repetidos
+	ultimoTotal int64  // Codex: para descartar eventos repetidos
+	modelo      string // Codex: modelo de las peticiones que siguen
 }
 
 var (
@@ -30,6 +31,8 @@ var (
 	idsClaude    = map[string]bool{}
 	tokensClaude = map[string]int64{} // por día local, "2006-01-02"
 	tokensCodex  = map[string]int64{}
+	costeClaude  = map[string]float64{} // euros por día, ver precios.go
+	costeCodex   = map[string]float64{}
 
 	claude5h, claudeSemanal, codex5h, codexSemanal cupo
 	fechaCupoCodex                                 string
@@ -41,27 +44,35 @@ type lineaClaude struct {
 	Timestamp string `json:"timestamp"`
 	RequestID string `json:"requestId"`
 	Message   struct {
-		ID    string `json:"id"`
-		Usage *struct {
+		ID     string `json:"id"`
+		Modelo string `json:"model"`
+		Usage  *struct {
 			Entrada      int64 `json:"input_tokens"`
-			CacheEscrita int64 `json:"cache_creation_input_tokens"`
+			CacheEscrita int64 `json:"cache_creation_input_tokens"` // 5 minutos + 1 hora
 			CacheLeida   int64 `json:"cache_read_input_tokens"`
 			Salida       int64 `json:"output_tokens"`
+			Escrituras   struct {
+				UnaHora int64 `json:"ephemeral_1h_input_tokens"`
+			} `json:"cache_creation"`
 		} `json:"usage"`
 	} `json:"message"`
 }
 
 type lineaCodex struct {
 	Timestamp string `json:"timestamp"`
+	Type      string `json:"type"`
 	Payload   struct {
-		Type string `json:"type"`
-		Info *struct {
+		Type   string `json:"type"`
+		Modelo string `json:"model"` // en las líneas turn_context
+		Info   *struct {
 			Total struct {
 				Tokens int64 `json:"total_tokens"`
 			} `json:"total_token_usage"`
 			Ultimo struct {
-				Entrada int64 `json:"input_tokens"` // incluye la caché
-				Salida  int64 `json:"output_tokens"`
+				Entrada      int64 `json:"input_tokens"` // incluye la caché
+				CacheLeida   int64 `json:"cached_input_tokens"`
+				CacheEscrita int64 `json:"cache_write_input_tokens"`
+				Salida       int64 `json:"output_tokens"` // incluye el razonamiento
 			} `json:"last_token_usage"`
 		} `json:"info"`
 		Limites *struct {
@@ -171,15 +182,25 @@ func lineaDeClaude(linea []byte, _ *fichero) {
 	}
 	idsClaude[id] = true
 	u := l.Message.Usage
-	sumar(tokensClaude, l.Timestamp, u.Entrada+u.CacheEscrita+u.CacheLeida+u.Salida)
+	d := dia(l.Timestamp)
+	tokensClaude[d] += u.Entrada + u.CacheEscrita + u.CacheLeida + u.Salida
+	unaHora := u.Escrituras.UnaHora
+	costeClaude[d] += costeEuros(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
 }
 
 func lineaDeCodex(linea []byte, estado *fichero) {
-	if !bytes.Contains(linea, []byte(`"token_count"`)) {
+	if !bytes.Contains(linea, []byte(`"token_count"`)) && !bytes.Contains(linea, []byte(`"turn_context"`)) {
 		return
 	}
 	var l lineaCodex
-	if json.Unmarshal(linea, &l) != nil || l.Payload.Type != "token_count" {
+	if json.Unmarshal(linea, &l) != nil {
+		return
+	}
+	if l.Type == "turn_context" {
+		estado.modelo = l.Payload.Modelo
+		return
+	}
+	if l.Payload.Type != "token_count" {
 		return
 	}
 
@@ -197,7 +218,10 @@ func lineaDeCodex(linea []byte, estado *fichero) {
 		return
 	}
 	estado.ultimoTotal = info.Total.Tokens
-	sumar(tokensCodex, l.Timestamp, info.Ultimo.Entrada+info.Ultimo.Salida)
+	u := info.Ultimo
+	d := dia(l.Timestamp)
+	tokensCodex[d] += u.Entrada + u.Salida
+	costeCodex[d] += costeEuros(estado.modelo, u.Entrada-u.CacheLeida-u.CacheEscrita, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
 }
 
 func cupoCodex(v *ventanaCodex) cupo {
@@ -215,11 +239,10 @@ func cupoClaude(v *ventanaClaude) cupo {
 	return cupo{v.Porcentaje, reinicio}
 }
 
-func sumar(tabla map[string]int64, marca string, tokens int64) {
-	t, err := time.Parse(time.RFC3339, marca)
-	if err == nil {
-		tabla[t.Local().Format("2006-01-02")] += tokens
-	}
+// Día local de una marca de tiempo ISO, como "2006-01-02".
+func dia(marca string) string {
+	t, _ := time.Parse(time.RFC3339, marca)
+	return t.Local().Format("2006-01-02")
 }
 
 // Una herramienta está instalada si existe su carpeta en el perfil del usuario (.claude o .codex).

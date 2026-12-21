@@ -44,7 +44,7 @@ func alPulsarActualizacion() {
 func buscarActualizacion() {
 	mensaje, reiniciar, err := actualizarPrograma()
 	if err != nil {
-		mensaje = "No se pudo actualizar: " + err.Error()
+		mensaje = tr("No se pudo actualizar:") + " " + err.Error()
 	}
 	fyne.CurrentApp().SendNotification(fyne.NewNotification("tokens-monitor", mensaje))
 	if reiniciar {
@@ -56,14 +56,14 @@ func buscarActualizacion() {
 
 func actualizarPrograma() (string, bool, error) {
 	if repositorio == "" {
-		return "", false, errors.New("esta copia no viene de una release")
+		return "", false, errors.New(tr("esta copia no viene de una release"))
 	}
 	var ultima release
 	if err := descargarJSON("https://api.github.com/repos/"+repositorio+"/releases/latest", &ultima); err != nil {
 		return "", false, err
 	}
 	if ultima.Version == version {
-		return "Ya tienes la última versión (" + version + ").", false, nil
+		return tr("Ya tienes la última versión") + " (" + version + ").", false, nil
 	}
 
 	nombre := nombreEjecutable()
@@ -77,7 +77,7 @@ func actualizarPrograma() (string, bool, error) {
 	}
 	calculada := sha256.Sum256(programa)
 	if !strings.HasPrefix(strings.TrimSpace(string(suma)), hex.EncodeToString(calculada[:])) {
-		return "", false, errors.New("la descarga no coincide con su suma SHA-256")
+		return "", false, errors.New(tr("la descarga no coincide con su suma SHA-256"))
 	}
 	if strings.HasSuffix(nombre, ".zip") {
 		programa, err = sacarDeLaApp(programa)
@@ -88,7 +88,7 @@ func actualizarPrograma() (string, bool, error) {
 	if err := sustituir(programa); err != nil {
 		return "", false, err
 	}
-	return "Actualizado a " + ultima.Version + ".", true, nil
+	return tr("Actualizado a") + " " + ultima.Version + ".", true, nil
 }
 
 func nombreEjecutable() string {
@@ -129,7 +129,7 @@ func urlDe(r release, nombre string) string {
 
 func descargar(url string) ([]byte, error) {
 	if url == "" {
-		return nil, errors.New("la versión nueva no trae ejecutable para este sistema")
+		return nil, errors.New(tr("la versión nueva no trae ejecutable para este sistema"))
 	}
 	peticion, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -142,7 +142,7 @@ func descargar(url string) ([]byte, error) {
 	}
 	defer respuesta.Body.Close()
 	if respuesta.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub respondió %s", respuesta.Status)
+		return nil, fmt.Errorf("%s %s", tr("GitHub respondió"), respuesta.Status)
 	}
 	return io.ReadAll(respuesta.Body)
 }

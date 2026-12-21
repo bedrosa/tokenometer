@@ -31,8 +31,6 @@ var (
 	aplicacion fyne.App
 	bandeja    desktop.App
 	ventana    fyne.Window
-	menu       *fyne.Menu
-	itemInicio *fyne.MenuItem
 	visible    bool
 	ocultadaEn time.Time
 )
@@ -43,22 +41,8 @@ func main() {
 	aplicacion = app.NewWithID("tokens-monitor")
 	aplicacion.SetIcon(icono()) // también lo usa la bandeja
 	bandeja = aplicacion.(desktop.App)
-
-	// Clic derecho: menú.
-	itemInicio = fyne.NewMenuItem("Iniciar con el sistema", alternarInicio)
-	itemInicio.Checked = inicioActivado()
-	itemVersion := fyne.NewMenuItem("Versión "+version, nil)
-	itemVersion.Disabled = true
-	salir := fyne.NewMenuItem("Salir", aplicacion.Quit)
-	salir.IsQuit = true
-	menu = fyne.NewMenu("tokens-monitor",
-		itemInicio,
-		fyne.NewMenuItemSeparator(),
-		itemVersion,
-		fyne.NewMenuItem("Buscar actualización", alPulsarActualizacion),
-		fyne.NewMenuItemSeparator(),
-		salir)
-	bandeja.SetSystemTrayMenu(menu)
+	idioma = idiomaInicial()
+	construirMenu()
 
 	// Clic izquierdo: abre y cierra la ventana con el resumen.
 	// Se cierra también al hacer clic fuera, y cerrarla solo la oculta.
@@ -112,10 +96,34 @@ func actualizar() {
 	ventana.SetContent(vista(cupos))
 }
 
+// Clic derecho: menú. Se rehace entero al cambiar una opción o el idioma.
+func construirMenu() {
+	inicio := fyne.NewMenuItem(tr("Iniciar con el sistema"), alternarInicio)
+	inicio.Checked = inicioActivado()
+	espanol := fyne.NewMenuItem("Español", elegirEspanol)
+	espanol.Checked = idioma == "es"
+	english := fyne.NewMenuItem("English", elegirIngles)
+	english.Checked = idioma == "en"
+	idiomas := fyne.NewMenuItem(tr("Idioma"), nil)
+	idiomas.ChildMenu = fyne.NewMenu("", espanol, english)
+	numeroVersion := fyne.NewMenuItem(tr("Versión")+" "+version, nil)
+	numeroVersion.Disabled = true
+	salir := fyne.NewMenuItem(tr("Salir"), aplicacion.Quit)
+	salir.IsQuit = true
+
+	bandeja.SetSystemTrayMenu(fyne.NewMenu("tokens-monitor",
+		inicio,
+		idiomas,
+		fyne.NewMenuItemSeparator(),
+		numeroVersion,
+		fyne.NewMenuItem(tr("Buscar actualización"), alPulsarActualizacion),
+		fyne.NewMenuItemSeparator(),
+		salir))
+}
+
 func alternarInicio() {
 	cambiarInicio(!inicioActivado())
-	itemInicio.Checked = inicioActivado()
-	bandeja.SetSystemTrayMenu(menu)
+	construirMenu()
 }
 
 // ---- Ventana ----
@@ -130,32 +138,32 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 	margen := layout.NewCustomPaddedLayout(18, 16, 22, 22)
 
 	if !hayClaude && !hayCodex {
-		return container.New(margen, texto("No se ha encontrado Claude Code ni Codex en este equipo.", gris, 13, false))
+		return container.New(margen, texto(tr("No se ha encontrado Claude Code ni Codex en este equipo."), gris, 13, false))
 	}
 
 	contenido := container.NewVBox()
 	// Tokens gastados en este equipo: hoy y en los últimos 7 días, una columna por herramienta.
-	cabecera := []fyne.CanvasObject{texto("Tokens", gris, 12, false)}
-	filaHoy := []fyne.CanvasObject{texto("Hoy", normal, 13, false)}
-	filaSemana := []fyne.CanvasObject{texto("Últimos 7 días", normal, 13, false)}
+	cabecera := []fyne.CanvasObject{texto(tr("Tokens"), gris, 12, false)}
+	filaHoy := []fyne.CanvasObject{texto(tr("Hoy"), normal, 13, false)}
+	filaSemana := []fyne.CanvasObject{texto(tr("Últimos 7 días"), normal, 13, false)}
 
 	if hayClaude {
 		contenido.Add(texto("Claude", normal, 15, true))
-		contenido.Add(fila("5 horas", cupos[0]))
-		contenido.Add(fila("Semanal", cupos[1]))
+		contenido.Add(fila(tr("5 horas"), cupos[0]))
+		contenido.Add(fila(tr("Semanal"), cupos[1]))
 		contenido.Add(hueco(10))
 		cabecera = append(cabecera, numero("Claude", gris))
-		filaHoy = append(filaHoy, numero(abreviar(tokensClaude[hoy]), normal))
-		filaSemana = append(filaSemana, numero(abreviar(tokensSemana(tokensClaude)), normal))
+		filaHoy = append(filaHoy, celda(tokensClaude[hoy], costeClaude[hoy]))
+		filaSemana = append(filaSemana, celda(tokensSemana(tokensClaude), costeSemana(costeClaude)))
 	}
 	if hayCodex {
 		contenido.Add(texto("Codex", normal, 15, true))
-		contenido.Add(fila("5 horas", cupos[2]))
-		contenido.Add(fila("Semanal", cupos[3]))
+		contenido.Add(fila(tr("5 horas"), cupos[2]))
+		contenido.Add(fila(tr("Semanal"), cupos[3]))
 		contenido.Add(hueco(10))
 		cabecera = append(cabecera, numero("Codex", gris))
-		filaHoy = append(filaHoy, numero(abreviar(tokensCodex[hoy]), normal))
-		filaSemana = append(filaSemana, numero(abreviar(tokensSemana(tokensCodex)), normal))
+		filaHoy = append(filaHoy, celda(tokensCodex[hoy], costeCodex[hoy]))
+		filaSemana = append(filaSemana, celda(tokensSemana(tokensCodex), costeSemana(costeCodex)))
 	}
 
 	tabla := append(append(cabecera, filaHoy...), filaSemana...)
@@ -169,6 +177,24 @@ func numero(contenido string, c color.Color) *canvas.Text {
 	t := texto(contenido, c, 13, false)
 	t.Alignment = fyne.TextAlignTrailing
 	return t
+}
+
+// Tokens y, en gris, su coste estimado por API, alineados a la derecha.
+func celda(tokens int64, euros float64) fyne.CanvasObject {
+	return container.NewHBox(
+		layout.NewSpacer(),
+		texto(abreviar(tokens), theme.Color(theme.ColorNameForeground), 13, false),
+		texto(formatoEuros(euros), theme.Color(theme.ColorNamePlaceHolder), 12, false),
+	)
+}
+
+// Coste de los últimos 7 días, hoy incluido.
+func costeSemana(tabla map[string]float64) float64 {
+	var total float64
+	for i := 0; i < 7; i++ {
+		total += tabla[time.Now().AddDate(0, 0, -i).Format("2006-01-02")]
+	}
+	return total
 }
 
 // Tokens de los últimos 7 días, hoy incluido.
@@ -241,17 +267,17 @@ func (c cupo) actual() float64 {
 
 func describir(c cupo) string {
 	if c.reinicio.IsZero() {
-		return "sin dato"
+		return tr("sin dato")
 	}
 	if time.Now().After(c.reinicio) {
-		return "reiniciado"
+		return tr("reiniciado")
 	}
 	r := c.reinicio.Local()
 	hora := r.Format("15:04")
 	if r.Sub(time.Now()) > 24*time.Hour {
-		hora = diasSemana[r.Weekday()] + " " + hora
+		hora = tr(diasSemana[r.Weekday()]) + " " + hora
 	}
-	return "reinicio " + hora
+	return tr("reinicio") + " " + hora
 }
 
 func colorDe(p float64) color.RGBA {
@@ -282,7 +308,22 @@ func icono() fyne.Resource {
 	return fyne.NewStaticResource("icono.png", imagen.Bytes())
 }
 
+// Sin decimales a partir de 10 €: es una estimación.
+func formatoEuros(e float64) string {
+	cantidad := fmt.Sprintf("%.0f", e)
+	if e < 10 {
+		cantidad = fmt.Sprintf("%.2f", e)
+	}
+	if idioma == "en" {
+		return "€" + cantidad
+	}
+	return strings.Replace(cantidad, ".", ",", 1) + " €"
+}
+
 func abreviar(n int64) string {
+	if n >= 1000000 && idioma == "en" {
+		return fmt.Sprintf("%.1fM", float64(n)/1000000)
+	}
 	if n >= 1000000 {
 		return strings.Replace(fmt.Sprintf("%.1fM", float64(n)/1000000), ".", ",", 1)
 	}

@@ -4,8 +4,8 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
 ![Ventana del monitor junto a su icono en la bandeja de Windows](docs/ventana.png)
 
-- **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy y de los últimos 7 días. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Lee los datos al abrirse y se cierra al hacer clic fuera; mientras no la abres, no lee nada. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
-- **Clic derecho:** Iniciar con el sistema, Buscar actualización y Salir.
+- **Clic:** abre junto al icono una ventana con el cupo de 5 horas y el semanal de cada uno, su hora de reinicio y los tokens de hoy y de los últimos 7 días, con lo que costarían en euros si se pagaran por API. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Lee los datos al abrirse y se cierra al hacer clic fuera; mientras no la abres, no lee nada. Barras azules hasta el 50 %, naranjas hasta el 80 % y rojas a partir de ahí.
+- **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Buscar actualización y Salir.
 
 ## Instalar
 
@@ -35,6 +35,8 @@ No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el 
 
 - `~/.claude/projects` y `~/.codex/sessions`: tokens, y cupo de Codex.
 - `~/.claude.json`: cupo de Claude. Solo existe con suscripción y se actualiza cuando Claude Code lo consulta.
+
+El coste es una estimación con los precios públicos de la API de cada modelo (en [precios.go](precios.go), con su fecha) y un cambio de dólar a euro fijo. Los modelos sin precio público, como `codex-auto-review`, no se cuentan.
 
 No lee credenciales. Solo se conecta a la red al pulsar **Buscar actualización**: consulta la última release de este repositorio y, si hay una nueva, descarga el ejecutable, comprueba su SHA-256 y se reinicia con él.
 
