@@ -67,7 +67,7 @@ func ocultarDetalle() {
 // ---- Pestaña Modelos ----
 
 func pintarModelos() {
-	selector := widget.NewRadioGroup([]string{tr("Hoy"), tr("Últimos 7 días"), tr("Últimos 30 días")}, elegirPeriodo)
+	selector := widget.NewRadioGroup([]string{tr("Hoy"), tr("Últimos 7 días"), tr("Últimos 30 días"), tr("Últimos 6 meses"), tr("Último año")}, elegirPeriodo)
 	selector.Horizontal = true
 	selector.Selected = nombrePeriodo()
 
@@ -88,6 +88,10 @@ func nombrePeriodo() string {
 		return tr("Hoy")
 	case 30:
 		return tr("Últimos 30 días")
+	case 183:
+		return tr("Últimos 6 meses")
+	case 365:
+		return tr("Último año")
 	}
 	return tr("Últimos 7 días")
 }
@@ -98,6 +102,10 @@ func elegirPeriodo(opcion string) {
 		periodo = 1
 	case tr("Últimos 30 días"):
 		periodo = 30
+	case tr("Últimos 6 meses"):
+		periodo = 183 // medio año
+	case tr("Último año"):
+		periodo = 365
 	default:
 		periodo = 7
 	}
