@@ -95,11 +95,8 @@ func nombreEjecutable() string {
 	if runtime.GOOS == "windows" {
 		return "tokens-monitor-windows.exe"
 	}
-	if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
-		return "tokens-monitor-macos-arm64.zip"
-	}
 	if runtime.GOOS == "darwin" {
-		return "tokens-monitor-macos-intel.zip"
+		return "tokens-monitor-macos.zip" // un solo ejecutable para chip M e Intel
 	}
 	return "tokens-monitor-linux"
 }

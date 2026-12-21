@@ -8,6 +8,8 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 - **Ver detalle**, al pie de la ventana: tokens y coste por modelo (hoy, 7 o 30 días), separados en entrada, escritura y lectura de caché y salida, y un calendario con un círculo por día, mayor cuanto más se gastó (en coste o en tokens). Al pulsar un día sale su desglose.
 - **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Tamaño (de la letra y las ventanas), Buscar actualización y Salir.
 
+![Ventana de detalle con el calendario](docs/detalle.png)
+
 ## Instalar
 
 Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo y marca **Iniciar con el sistema** en su menú.
@@ -15,8 +17,7 @@ Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo 
 | Sistema | Fichero |
 |---|---|
 | Windows | `tokens-monitor-windows.exe` |
-| Mac con chip M1 o posterior | `tokens-monitor-macos-arm64.zip` |
-| Mac con Intel | `tokens-monitor-macos-intel.zip` |
+| Mac (chip M o Intel) | `tokens-monitor-macos.zip` |
 | Linux | `tokens-monitor-linux` |
 
 - **Windows:** como no está firmado, Windows avisa. Pulsa *Más información* > *Ejecutar de todas formas*.
