@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Tokenometer</string>
+	<string>TokenSlop</string>
 	<key>CFBundleExecutable</key>
-	<string>tokenometer</string>
+	<string>tokenslop</string>
 	<key>CFBundleIdentifier</key>
 	<string>tokens-monitor</string>
 	<key>CFBundlePackageType</key>

@@ -1,4 +1,4 @@
-module tokenometer
+module tokenslop
 
 go 1.27.5
 

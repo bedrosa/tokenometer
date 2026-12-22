@@ -2,6 +2,8 @@
 /tokens-monitor
 /tokens-monitor-*
 /tokenometer
+/tokenslop
 /tokenometer-*
+/tokenslop-*
 *.viejo
 *.nuevo

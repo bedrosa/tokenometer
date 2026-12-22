@@ -1,4 +1,4 @@
-# Tokenometer
+# TokenSlop
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
@@ -16,17 +16,17 @@ Descarga el fichero de tu sistema en [Releases](../../releases/latest), ábrelo 
 
 | Sistema | Fichero |
 |---|---|
-| Windows | `tokenometer-windows.exe` |
-| Mac (chip M o Intel) | `tokenometer-macos.zip` |
-| Linux | `tokenometer-linux` |
+| Windows | `tokenslop-windows.exe` |
+| Mac (chip M o Intel) | `tokenslop-macos.zip` |
+| Linux | `tokenslop-linux` |
 
 - **Windows:** como no está firmado, Windows avisa. Pulsa *Más información* > *Ejecutar de todas formas*.
-- **Mac:** descomprime el zip y abre `Tokenometer.app` (puedes moverla a Aplicaciones). La primera vez macOS la bloquea porque no está firmada por Apple: ve a *Ajustes del Sistema* > *Privacidad y seguridad* y pulsa *Abrir igualmente*. Después se abre con doble clic.
+- **Mac:** descomprime el zip y abre `TokenSlop.app` (puedes moverla a Aplicaciones). La primera vez macOS la bloquea porque no está firmada por Apple: ve a *Ajustes del Sistema* > *Privacidad y seguridad* y pulsa *Abrir igualmente*. Después se abre con doble clic.
 - **Linux:** desde una terminal, en la carpeta de descarga:
 
   ```
-  chmod +x tokenometer-linux
-  ./tokenometer-linux &
+  chmod +x tokenslop-linux
+  ./tokenslop-linux &
   ```
 
   En Linux el escritorio tiene que mostrar iconos de bandeja (en GNOME, con la extensión AppIndicator).

@@ -38,7 +38,7 @@ var (
 func main() {
 	borrarVersionVieja()
 	os.Setenv("FYNE_SCALE", "0.77")              // ventana algo más pequeña que el tamaño estándar de Fyne
-	aplicacion = app.NewWithID("tokens-monitor") // nombre anterior del programa: ahí están las preferencias y el historial
+	aplicacion = app.NewWithID("tokens-monitor") // primer nombre del programa: ahí están las preferencias y el historial
 	aplicacion.SetIcon(icono())                  // también lo usa la bandeja
 	bandeja = aplicacion.(desktop.App)
 	idioma = idiomaInicial()
@@ -88,7 +88,7 @@ func ocultarVentana() {
 // La primera lectura es la más larga: se hace al arrancar para que el primer clic sea rápido.
 // Después solo se lee al abrir la ventana, y solo lo nuevo.
 func alArrancar() {
-	systray.SetTooltip("Tokenometer")
+	systray.SetTooltip("TokenSlop")
 	cargarHistorial()
 	leerTodo()
 	revisarCambio()
@@ -129,7 +129,7 @@ func construirMenu() {
 	salir := fyne.NewMenuItem(tr("Salir"), aplicacion.Quit)
 	salir.IsQuit = true
 
-	bandeja.SetSystemTrayMenu(fyne.NewMenu("Tokenometer",
+	bandeja.SetSystemTrayMenu(fyne.NewMenu("TokenSlop",
 		inicio,
 		idiomas,
 		tamano,
@@ -313,11 +313,11 @@ func colorDe(p float64) color.RGBA {
 	return color.RGBA{60, 130, 230, 255} // azul hasta el 50 %
 }
 
-// Icono: "TM" en blanco sobre un círculo negro, a 32 píxeles, el tamaño que carga Windows.
+// Icono: "TS" (TokenSlop) en blanco sobre un círculo negro, a 32 píxeles, el tamaño que carga Windows.
 // Se dibuja con el propio motor de Fyne para que el texto salga suavizado.
 func icono() fyne.Resource {
 	circulo := canvas.NewCircle(color.Black)
-	letras := canvas.NewText("TM", color.White)
+	letras := canvas.NewText("TS", color.White)
 	letras.TextStyle.Bold = true
 	letras.TextSize = 15
 
