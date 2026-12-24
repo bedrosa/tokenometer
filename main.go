@@ -46,15 +46,13 @@ func main() {
 	aplicacion.Settings().SetTheme(tema{})
 	construirMenu()
 
-	// Clic izquierdo: abre y cierra la ventana con el resumen.
-	// Se cierra también al hacer clic fuera, y cerrarla solo la oculta.
-	ventana = aplicacion.Driver().(desktop.Driver).CreateSplashWindow()
-	ventana.SetCloseIntercept(ocultarVentana)
+	// Clic izquierdo: abre y cierra la ventana con el resumen. Se cierra también al hacer clic fuera.
 	aplicacion.Lifecycle().SetOnExitedForeground(ocultarVentana)
 	systray.SetOnTapped(alPulsarIcono)
 
 	aplicacion.Lifecycle().SetOnStarted(alArrancar)
 	aplicacion.Run()
+	systray.Quit() // en Windows, sin esto el icono se queda en la bandeja después de salir
 }
 
 func alPulsarIcono() {
@@ -69,6 +67,12 @@ func alternarVentana() {
 	// Pulsar el icono con la ventana abierta le quita el foco y la cierra justo antes: no reabrirla.
 	if time.Since(ocultadaEn) < 400*time.Millisecond {
 		return
+	}
+	// Se crea en el primer clic, no al arrancar: en Windows, Fyne cierra el programa si cambia
+	// el tema o su carpeta de datos (también al crearla) con una ventana que nunca se ha mostrado.
+	if ventana == nil {
+		ventana = aplicacion.Driver().(desktop.Driver).CreateSplashWindow()
+		ventana.SetCloseIntercept(ocultarVentana) // cerrarla solo la oculta
 	}
 	actualizar()
 	ventana.Show()
@@ -166,7 +170,7 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 	filaSemana := []fyne.CanvasObject{texto(tr("Esta semana"), normal, 13, false)}
 
 	if hayClaude {
-		contenido.Add(texto("Claude", normal, 15, true))
+		contenido.Add(titulo("Claude", fechaCupoClaude))
 		contenido.Add(fila(tr("5 horas"), cupos[0]))
 		contenido.Add(fila(tr("Semanal"), cupos[1]))
 		contenido.Add(hueco(10))
@@ -175,7 +179,8 @@ func vista(cupos [4]cupo) fyne.CanvasObject {
 		filaSemana = append(filaSemana, celda(usoDesde("claude", inicioSemana(cupos[1]))))
 	}
 	if hayCodex {
-		contenido.Add(texto("Codex", normal, 15, true))
+		fecha, _ := time.Parse(time.RFC3339, fechaCupoCodex)
+		contenido.Add(titulo("Codex", fecha))
 		contenido.Add(fila(tr("5 horas"), cupos[2]))
 		contenido.Add(fila(tr("Semanal"), cupos[3]))
 		contenido.Add(hueco(10))
@@ -227,11 +232,22 @@ func hueco(alto float32) fyne.CanvasObject {
 	return r
 }
 
+// Nombre de la herramienta y, en gris, de cuándo es su cupo.
+func titulo(nombre string, fecha time.Time) fyne.CanvasObject {
+	t := container.NewHBox(texto(nombre, theme.Color(theme.ColorNameForeground), 15, true))
+	if fecha.Unix() > 0 {
+		f := fecha.Local()
+		cuando := tr("actualizado") + " " + tr(diasSemana[f.Weekday()]) + f.Format(" 2, 15:04")
+		t.Add(texto(cuando, theme.Color(theme.ColorNamePlaceHolder), 12, false))
+	}
+	return t
+}
+
 // Nombre a la izquierda; reinicio y porcentaje a la derecha; debajo, la barra.
-// Si la ventana ya se reinició, el porcentaje es 0 hasta que la herramienta vuelva a usarse.
+// Si la ventana ya se reinició, el porcentaje es 0 mientras no haya más uso; si lo hay, no se enseña.
 func fila(nombre string, c cupo) fyne.CanvasObject {
 	porcentaje := ""
-	if !c.reinicio.IsZero() {
+	if !c.reinicio.IsZero() && !c.caducado {
 		porcentaje = fmt.Sprintf("%.0f%% %s", c.actual(), tr("usado"))
 	}
 	derecha := container.NewHBox(
@@ -278,6 +294,9 @@ func describir(c cupo) string {
 	if c.reinicio.IsZero() {
 		return tr("sin dato")
 	}
+	if c.caducado {
+		return tr("sin dato: abre /usage")
+	}
 	if time.Now().After(c.reinicio) {
 		return "" // ya se reinició: solo se ve el 0 %
 	}
@@ -291,9 +310,9 @@ func describir(c cupo) string {
 
 // Primer día de la semana del cupo: 7 días antes del próximo reinicio, o el día del último
 // reinicio si ya pasó. Va por días enteros: incluye el día en que empezó la semana completo.
-// Sin dato del cupo, los últimos 7 días.
+// Sin dato del cupo, o si es de hace más de una semana, los últimos 7 días.
 func inicioSemana(c cupo) string {
-	if c.reinicio.IsZero() {
+	if time.Since(c.reinicio) > 7*24*time.Hour {
 		return haceDias(7)
 	}
 	inicio := c.reinicio.AddDate(0, 0, -7)

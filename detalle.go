@@ -60,7 +60,9 @@ func abrirDetalle() {
 }
 
 func ocultarDetalle() {
-	detalle.Hide()
+	if detalle != nil {
+		detalle.Hide()
+	}
 }
 
 // ---- Pestaña Modelos ----
@@ -68,6 +70,7 @@ func ocultarDetalle() {
 func pintarModelos() {
 	selector := widget.NewRadioGroup([]string{tr("Hoy"), tr("Últimos 7 días"), tr("Últimos 30 días"), tr("Últimos 6 meses"), tr("Último año")}, elegirPeriodo)
 	selector.Horizontal = true
+	selector.Required = true // pulsar la opción ya elegida no la quita
 	selector.Selected = nombrePeriodo()
 
 	objetos := []fyne.CanvasObject{selector}

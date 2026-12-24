@@ -31,7 +31,8 @@ var (
 	repositorio = ""
 )
 
-var clienteWeb = &http.Client{Timeout: 2 * time.Minute}
+// El plazo incluye la descarga entera: 25 MB, también con conexiones lentas.
+var clienteWeb = &http.Client{Timeout: 15 * time.Minute}
 
 // Ventana que muestra el paso en que va la actualización y la descarga.
 // Los datos enlazados (binding) se pueden cambiar desde la descarga, que va en segundo plano.
@@ -40,6 +41,7 @@ var (
 	barraActualizacion   *widget.ProgressBar
 	pasoActualizacion    = binding.NewString()
 	avanceActualizacion  = binding.NewFloat()
+	actualizando         bool // para no lanzar dos a la vez
 )
 
 type release struct {
@@ -56,11 +58,19 @@ func alPulsarActualizacion() {
 		ventanaActualizacion.SetFixedSize(true)
 		ventanaActualizacion.SetCloseIntercept(ocultarActualizacion)
 	}
+	if actualizando {
+		ventanaActualizacion.Show()
+		ventanaActualizacion.RequestFocus()
+		return
+	}
+	actualizando = true
 	pasoActualizacion.Set(tr("Buscando una versión nueva..."))
 	avanceActualizacion.Set(0)
 	margen := layout.NewCustomPaddedLayout(16*escala, 16*escala, 20*escala, 20*escala)
 	barraActualizacion = widget.NewProgressBarWithData(avanceActualizacion)
-	contenido := container.NewVBox(widget.NewLabelWithData(pasoActualizacion), barraActualizacion)
+	mensaje := widget.NewLabelWithData(pasoActualizacion)
+	mensaje.Wrapping = fyne.TextWrapWord
+	contenido := container.NewVBox(mensaje, barraActualizacion)
 	ventanaActualizacion.SetContent(container.New(margen, contenido))
 	ventanaActualizacion.Resize(fyne.NewSize(420*escala, contenido.MinSize().Height+32*escala))
 	ventanaActualizacion.CenterOnScreen()
@@ -75,6 +85,7 @@ func ocultarActualizacion() {
 
 // Sin nada que descargar (ya al día) o con un error: queda solo el mensaje.
 func quitarBarra() {
+	actualizando = false
 	barraActualizacion.Hide()
 	ventanaActualizacion.Resize(fyne.NewSize(420*escala, ventanaActualizacion.Content().MinSize().Height))
 }
@@ -92,7 +103,7 @@ func (c *contador) Write(datos []byte) (int, error) {
 	return len(datos), nil
 }
 
-// Única conexión a la red del programa, y solo al pulsar "Buscar actualización".
+// Solo al pulsar "Buscar actualización".
 func buscarActualizacion() {
 	mensaje, reiniciar, err := actualizarPrograma()
 	if err != nil {
@@ -236,6 +247,7 @@ func sustituir(programa []byte) error {
 		return err
 	}
 	if err := os.Rename(exe+".nuevo", exe); err != nil {
+		os.Rename(exe+".viejo", exe) // se deja como estaba
 		return err
 	}
 	// En Mac, el ejecutable nuevo invalida la firma local de la aplicación: se vuelve a firmar.

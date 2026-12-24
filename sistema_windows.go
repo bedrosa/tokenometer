@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"unsafe"
 
 	"fyne.io/fyne/v2/driver"
@@ -74,15 +75,16 @@ func colocar(contexto any) {
 const claveInicio = `Software\Microsoft\Windows\CurrentVersion\Run`
 
 // La entrada del registro conserva el primer nombre del programa (TokensMonitor),
-// para no perder el inicio ya activado.
+// para no perder el inicio ya activado. Solo cuenta si apunta a este ejecutable.
 func inicioActivado() bool {
 	k, err := registry.OpenKey(registry.CURRENT_USER, claveInicio, registry.QUERY_VALUE)
 	if err != nil {
 		return false
 	}
 	defer k.Close()
-	_, _, err = k.GetStringValue("TokensMonitor")
-	return err == nil
+	valor, _, _ := k.GetStringValue("TokensMonitor")
+	exe, _ := os.Executable()
+	return strings.EqualFold(valor, `"`+exe+`"`)
 }
 
 func cambiarInicio(activar bool) {

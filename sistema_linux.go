@@ -35,6 +35,7 @@ import "C"
 import (
 	"os"
 	"path/filepath"
+	"strings"
 
 	"fyne.io/fyne/v2/driver"
 )
@@ -51,9 +52,11 @@ func colocar(contexto any) {
 // Con el primer nombre del programa (tokens-monitor), para no perder el inicio ya activado.
 var ficheroInicio = filepath.Join(carpetaUsuario, ".config", "autostart", "tokens-monitor.desktop")
 
+// Solo cuenta si apunta a este ejecutable.
 func inicioActivado() bool {
-	_, err := os.Stat(ficheroInicio)
-	return err == nil
+	entrada, _ := os.ReadFile(ficheroInicio)
+	exe, _ := os.Executable()
+	return strings.Contains(string(entrada), "Exec=\""+exe+"\"\n")
 }
 
 func cambiarInicio(activar bool) {

@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   crear:
+    if: github.ref_type == 'tag' # lanzada a mano desde main publicaría una versión llamada "main"
     runs-on: ubuntu-latest
     steps:
       # Al relanzar (GitHub cancela a veces la de Mac por falta de máquinas) la release ya existe.
@@ -35,6 +36,7 @@ jobs:
         shell: bash
     env:
       CGO_ENABLED: 1
+      MACOSX_DEPLOYMENT_TARGET: "13.0" # la mínima de Go; si no, exigiría el macOS de la máquina de GitHub
       # Versión y repositorio quedan dentro del ejecutable para "Buscar actualización".
       LDFLAGS: -s -w -X main.version=${{ github.ref_name }} -X main.repositorio=${{ github.repository }} ${{ matrix.flags }}
     steps:

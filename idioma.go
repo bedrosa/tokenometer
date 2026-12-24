@@ -22,18 +22,20 @@ var ingles = map[string]string{
 	"Salir":                  "Quit",
 	// Ventana
 	"No se ha encontrado Claude Code ni Codex en este equipo.": "Neither Claude Code nor Codex was found on this computer.",
-	"Tokens":          "Tokens",
-	"Hoy":             "Today",
-	"Últimos 7 días":  "Last 7 days",
-	"Últimos 6 meses": "Last 6 months",
-	"Último año":      "Last year",
-	"Esta semana":     "This week",
-	"5 horas":         "5 hours",
-	"usado":           "used",
-	"Semanal":         "Weekly",
-	"sin dato":        "no data",
-	"reinicio":        "resets",
-	"Ver detalle":     "Details",
+	"Tokens":                "Tokens",
+	"Hoy":                   "Today",
+	"Últimos 7 días":        "Last 7 days",
+	"Últimos 6 meses":       "Last 6 months",
+	"Último año":            "Last year",
+	"Esta semana":           "This week",
+	"5 horas":               "5 hours",
+	"usado":                 "used",
+	"Semanal":               "Weekly",
+	"sin dato":              "no data",
+	"sin dato: abre /usage": "no data: open /usage",
+	"actualizado":           "updated",
+	"reinicio":              "resets",
+	"Ver detalle":           "Details",
 	// Detalle
 	"Modelos":                  "Models",
 	"Calendario":               "Calendar",
@@ -113,4 +115,5 @@ func cambiarIdioma(nuevo string) {
 	idioma = nuevo
 	aplicacion.Preferences().SetString("idioma", nuevo)
 	construirMenu()
+	ocultarDetalle() // se rehace al volver a abrirla
 }

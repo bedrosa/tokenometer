@@ -1,6 +1,7 @@
 # Cada lunes regenera precios.json con las páginas oficiales de Anthropic y OpenAI (actualizar-precios).
 # Si hay precios nuevos o distintos y pasan los controles, los sube y publica una versión nueva.
 # Si un control falla, no cambia nada y abre un issue (uno solo mientras siga abierto).
+# GitHub la desactiva tras 60 días sin actividad en el repositorio: se reactiva en la pestaña Actions.
 name: precios
 
 on:
@@ -34,17 +35,26 @@ jobs:
             exit 1
           fi
           echo "$salida"
+          ultima=$(git tag --list 'v*' --sort=-v:refname | head -1)
           if git diff --quiet precios.json; then
+            # Si la última versión se quedó sin publicar (GitHub cancela a veces la compilación de Mac), se relanza.
+            if [ "$(gh release view "$ultima" --json isDraft --jq .isDraft)" != "false" ]; then
+              gh workflow run release.yml --ref "$ultima"
+            fi
             exit 0
           fi
           # Versión nueva: la última etiqueta con el último número sumado en uno (v1.16.0 -> v1.16.1).
-          ultima=$(git tag --list 'v*' --sort=-v:refname | head -1)
           nueva="${ultima%.*}.$(( ${ultima##*.} + 1 ))"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -am "Precios actualizados desde las páginas oficiales" -m "$salida"
+          # Sale de la última versión publicada más los precios, sin lo que haya en main a medias.
+          # Las actions también salen de main: GitHub rechaza la etiqueta si son distintas.
+          git checkout -q "$ultima"
+          git checkout -q main -- precios.json .github/workflows
+          git commit -q -m "Precios actualizados desde las páginas oficiales" -m "$salida"
           git tag "$nueva"
-          git push -q origin HEAD "$nueva"
+          git push -q --atomic origin main "$nueva"
           gh workflow run release.yml --ref "$nueva"
         env:
           GH_TOKEN: ${{ github.token }}

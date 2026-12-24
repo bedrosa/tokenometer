@@ -15,23 +15,28 @@ import (
 type cupo struct {
 	porcentaje float64
 	reinicio   time.Time // cero si no hay dato
+	caducado   bool      // ya se reinició y se ha vuelto a usar: no se sabe el porcentaje
 }
 
 // Lo ya leído de cada fichero, para leer solo lo nuevo en cada pasada.
 type fichero struct {
-	posicion    int64
-	ultimoTotal int64  // Codex: para descartar eventos repetidos
-	modelo      string // Codex: modelo de las peticiones que siguen
+	posicion int64
+	modelo   string // Codex: modelo de las peticiones que siguen
 }
 
 var (
 	carpetaUsuario, _ = os.UserHomeDir()
 
-	ficheros  = map[string]*fichero{}
-	idsClaude = map[string]bool{}
+	ficheros = map[string]*fichero{}
+
+	// Lo ya contado, para descartar repeticiones.
+	idsClaude    = map[string]bool{}
+	eventosCodex = map[infoCodex]bool{}
 
 	claude5h, claudeSemanal, codex5h, codexSemanal cupo
-	fechaCupoCodex                                 string
+	fechaCupoClaude                                time.Time // cuándo lo consultó Claude Code
+	fechaCupoCodex                                 string    // marca de tiempo del evento que lo trae
+	ultimoUsoClaude                                string    // marca de tiempo de la última respuesta
 )
 
 // Solo se declaran los campos que se usan: el resto de la línea, incluido
@@ -58,19 +63,9 @@ type lineaCodex struct {
 	Timestamp string `json:"timestamp"`
 	Type      string `json:"type"`
 	Payload   struct {
-		Type   string `json:"type"`
-		Modelo string `json:"model"` // en las líneas turn_context
-		Info   *struct {
-			Total struct {
-				Tokens int64 `json:"total_tokens"`
-			} `json:"total_token_usage"`
-			Ultimo struct {
-				Entrada      int64 `json:"input_tokens"` // incluye la caché
-				CacheLeida   int64 `json:"cached_input_tokens"`
-				CacheEscrita int64 `json:"cache_write_input_tokens"`
-				Salida       int64 `json:"output_tokens"` // incluye el razonamiento
-			} `json:"last_token_usage"`
-		} `json:"info"`
+		Type    string     `json:"type"`
+		Modelo  string     `json:"model"` // en las líneas turn_context
+		Info    *infoCodex `json:"info"`
 		Limites *struct {
 			ID       string        `json:"limit_id"`
 			Primario *ventanaCodex `json:"primary"`
@@ -79,15 +74,29 @@ type lineaCodex struct {
 	} `json:"payload"`
 }
 
+type infoCodex struct {
+	Total struct {
+		Tokens int64 `json:"total_tokens"`
+	} `json:"total_token_usage"`
+	Ultimo struct {
+		Entrada      int64 `json:"input_tokens"` // incluye la caché
+		CacheLeida   int64 `json:"cached_input_tokens"`
+		CacheEscrita int64 `json:"cache_write_input_tokens"`
+		Salida       int64 `json:"output_tokens"` // incluye el razonamiento
+	} `json:"last_token_usage"`
+}
+
 type ventanaCodex struct {
 	Porcentaje float64 `json:"used_percent"`
 	Reinicio   int64   `json:"resets_at"` // segundos epoch
+	Minutos    int     `json:"window_minutes"`
 }
 
-// De ~/.claude.json solo se usa el cupo que Claude Code guarda ahí.
+// De ~/.claude.json solo se usa el cupo que Claude Code guarda ahí cuando lo consulta.
 type estadoClaude struct {
 	Cache struct {
-		Uso struct {
+		Consultado int64 `json:"fetchedAtMs"`
+		Uso        struct {
 			CincoHoras *ventanaClaude `json:"five_hour"`
 			Semanal    *ventanaClaude `json:"seven_day"`
 		} `json:"utilization"`
@@ -96,18 +105,18 @@ type estadoClaude struct {
 
 type ventanaClaude struct {
 	Porcentaje float64 `json:"utilization"`
-	Reinicio   string  `json:"resets_at"` // fecha ISO
+	Reinicio   string  `json:"resets_at"` // fecha ISO; vacía si no hay ventana empezada
 }
 
 // Se leen todos los registros si aún no hay historial guardado o si han cambiado los precios
-// (para recalcular el coste de los días antiguos); si no, los ficheros cambiados en los últimos
-// 8 días, para no perder el último cupo semanal de Codex.
+// (para recalcular el coste de los días antiguos); si no, los ficheros cambiados desde 8 días antes
+// de la última lectura (la fecha del historial), para no perder el último cupo semanal de Codex.
 func leerTodo() {
-	limite := time.Now().AddDate(0, 0, -8)
+	var limite time.Time
 	preferencias := aplicacion.Preferences()
-	if len(historial) == 0 || preferencias.String("precios") != huellaPrecio {
-		limite = time.Time{}
-		preferencias.SetString("precios", huellaPrecio)
+	guardado, err := os.Stat(rutaHistorial())
+	if err == nil && len(historial) > 0 && preferencias.String("precios") == huellaPrecio {
+		limite = guardado.ModTime().AddDate(0, 0, -8)
 	}
 	leerCarpeta(filepath.Join(carpetaUsuario, ".claude", "projects"), limite, lineaDeClaude)
 	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)
@@ -115,10 +124,12 @@ func leerTodo() {
 	datos, err := os.ReadFile(filepath.Join(carpetaUsuario, ".claude.json"))
 	var estado estadoClaude
 	if err == nil && json.Unmarshal(datos, &estado) == nil {
-		claude5h = cupoClaude(estado.Cache.Uso.CincoHoras)
-		claudeSemanal = cupoClaude(estado.Cache.Uso.Semanal)
+		fechaCupoClaude = time.UnixMilli(estado.Cache.Consultado)
+		claude5h = cupoClaude(estado.Cache.Uso.CincoHoras, 5*time.Hour)
+		claudeSemanal = cupoClaude(estado.Cache.Uso.Semanal, 7*24*time.Hour)
 	}
 	guardarHistorial()
+	preferencias.SetString("precios", huellaPrecio)
 }
 
 func leerCarpeta(carpeta string, limite time.Time, procesar func([]byte, *fichero)) {
@@ -149,7 +160,7 @@ func buscarJsonl(carpeta string) []string {
 func leerFichero(ruta string, procesar func([]byte, *fichero)) {
 	estado := ficheros[ruta]
 	if estado == nil {
-		estado = &fichero{ultimoTotal: -1}
+		estado = &fichero{}
 		ficheros[ruta] = estado
 	}
 
@@ -185,6 +196,7 @@ func lineaDeClaude(linea []byte, _ *fichero) {
 		return
 	}
 	idsClaude[id] = true
+	ultimoUsoClaude = max(ultimoUsoClaude, l.Timestamp)
 	u := l.Message.Usage
 	unaHora := u.Escrituras.UnaHora
 	dolares := costeDolares(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
@@ -213,14 +225,19 @@ func lineaDeCodex(linea []byte, estado *fichero) {
 		fechaCupoCodex = l.Timestamp
 		codex5h = cupoCodex(limites.Primario)
 		codexSemanal = cupoCodex(limites.Semanal)
+		// A veces Codex solo manda la ventana semanal, y en el sitio de la de 5 horas.
+		if limites.Primario != nil && limites.Primario.Minutos == 7*24*60 {
+			codex5h, codexSemanal = codexSemanal, codex5h
+		}
 	}
 
-	// Si el acumulado de la sesión no cambia, el evento está repetido.
+	// El mismo acumulado con el mismo uso es un evento repetido, en la misma sesión
+	// o en otra que empezó copiando la conversación.
 	info := l.Payload.Info
-	if info == nil || info.Total.Tokens == estado.ultimoTotal {
+	if info == nil || eventosCodex[*info] {
 		return
 	}
-	estado.ultimoTotal = info.Total.Tokens
+	eventosCodex[*info] = true
 	u := info.Ultimo
 	sinCache := u.Entrada - u.CacheLeida - u.CacheEscrita
 	dolares := costeDolares(estado.modelo, sinCache, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
@@ -231,15 +248,23 @@ func cupoCodex(v *ventanaCodex) cupo {
 	if v == nil {
 		return cupo{}
 	}
-	return cupo{v.Porcentaje, time.Unix(v.Reinicio, 0)}
+	return cupo{porcentaje: v.Porcentaje, reinicio: time.Unix(v.Reinicio, 0)}
 }
 
-func cupoClaude(v *ventanaClaude) cupo {
+// Claude Code solo guarda el cupo cuando lo consulta (en VS Code, al escribir /usage), no con cada uso.
+// Si la ventana guardada ya se reinició y después se ha usado Claude, el porcentaje no se sabe.
+// Si el último uso es más antiguo que la propia ventana, esa también ha terminado: vuelve a ser 0.
+func cupoClaude(v *ventanaClaude, duracion time.Duration) cupo {
 	if v == nil {
 		return cupo{}
 	}
-	reinicio, _ := time.Parse(time.RFC3339, v.Reinicio)
-	return cupo{v.Porcentaje, reinicio}
+	reinicio, err := time.Parse(time.RFC3339, v.Reinicio)
+	if err != nil {
+		reinicio = fechaCupoClaude
+	}
+	ultimoUso, _ := time.Parse(time.RFC3339, ultimoUsoClaude)
+	caducado := ultimoUso.After(reinicio) && time.Since(ultimoUso) < duracion
+	return cupo{v.Porcentaje, reinicio, caducado}
 }
 
 // Día local de una marca de tiempo ISO, como "2006-01-02".

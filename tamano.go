@@ -51,12 +51,11 @@ func elegirMuyGrande() {
 }
 
 // El tema lee escala cada vez y las ventanas se rehacen al abrirse, así que basta con cambiarla.
-// (Volver a aplicar el tema con el programa en marcha lo cierra en Windows si la ventana
-// pequeña no se ha abierto nunca.)
 func cambiarEscala(nueva float32) {
 	escala = nueva
 	aplicacion.Preferences().SetFloat("escala", float64(nueva))
 	construirMenu()
+	ocultarDetalle() // se rehace al volver a abrirla
 }
 
 // Opción del submenú Tamaño, marcada si es la elegida.
