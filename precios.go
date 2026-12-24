@@ -36,7 +36,7 @@ var datosPrecios []byte
 
 var (
 	tarifas      = leerTarifas()
-	huellaPrecio = fmt.Sprintf("%08x", crc32.ChecksumIEEE(datosPrecios)) // cambia si cambian los precios
+	huellaPrecio = fmt.Sprintf("2-%08x", crc32.ChecksumIEEE(datosPrecios)) // cambia si cambian los precios; subir el 2 obliga a releer todos los registros
 	fechaFinal   = regexp.MustCompile(`-[0-9]{8}$`)
 )
 

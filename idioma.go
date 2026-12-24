@@ -33,6 +33,7 @@ var ingles = map[string]string{
 	"sin dato: abre /usage": "no data: open /usage",
 	"actualizado":           "updated",
 	"reinicio":              "resets",
+	"agota":                 "out",
 	"Ver detalle":           "Details",
 	// Detalle
 	"Modelos":                  "Models",

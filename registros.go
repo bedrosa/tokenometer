@@ -120,6 +120,7 @@ func leerTodo() {
 		limite = guardado.ModTime().AddDate(0, 0, -8)
 	}
 	leerCarpeta(filepath.Join(carpetaUsuario, ".claude", "projects"), limite, lineaDeClaude)
+	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "archived_sessions"), limite, lineaDeCodex)
 	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)
 
 	datos, err := os.ReadFile(filepath.Join(carpetaUsuario, ".claude.json"))

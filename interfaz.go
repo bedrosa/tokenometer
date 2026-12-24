@@ -232,7 +232,8 @@ type medidor struct {
 	fraccion float64
 	color    color.RGBA
 	celdas   int
-	zonas    bool // las celdas apagadas insinúan el color de su nivel
+	zonas    bool    // las celdas apagadas insinúan el color de su nivel
+	ritmo    float64 // parte del tiempo que ya ha pasado, marcada con una raya; 0 = sin raya
 	lienzo   *canvas.Raster
 }
 
@@ -274,6 +275,10 @@ func (m *medidor) dibujar(ancho, alto int) image.Image {
 			celda.Max.Y += halo / 2
 		}
 		draw.Draw(imagen, celda, image.NewUniform(c), image.Point{}, draw.Src)
+	}
+	if m.ritmo > 0 {
+		x := int(math.Ceil(m.ritmo*float64(celdas))) * ancho / celdas // en el hueco entre dos celdas
+		draw.Draw(imagen, image.Rect(x-separacion, 0, x, alto), image.NewUniform(colorTexto), image.Point{}, draw.Src)
 	}
 	return imagen
 }

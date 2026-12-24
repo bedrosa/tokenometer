@@ -4,7 +4,7 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
 ![Ventana con las barras de cupo de Claude y Codex](docs/ventana.png)
 
-- **Clic:** abre junto al icono una ventana con un panel por herramienta y dos barras en cada uno: el cupo de 5 horas y el semanal, con su porcentaje usado y su hora de reinicio. Debajo, la actividad de los últimos 14 días y los tokens de hoy y de la semana del cupo (desde el día de su último reinicio, completo), con lo que costarían en euros si se pagaran por API. Los tokens son los de este equipo; el porcentaje del cupo es el de toda la cuenta. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Junto a cada nombre sale de cuándo es su cupo; un ≈ indica que está calculado. Lee los datos al arrancar, al abrir la ventana y con su botón de actualizar; el resto del tiempo no lee nada. Se cierra al hacer clic fuera. Azul hasta el 50 %, ámbar hasta el 80 % y rojo a partir de ahí.
+- **Clic:** abre junto al icono una ventana con un panel por herramienta y dos barras en cada uno: el cupo de 5 horas y el semanal, con su porcentaje usado y su hora de reinicio. La raya clara de cada barra marca cuánto tiempo de la ventana ha pasado: si las celdas la superan, gastas más rápido que el reloj. Si al ritmo medio que llevas el cupo se va a acabar bastante antes del reinicio, sale cuándo ("agota 15:16"). Debajo, la actividad de los últimos 14 días y los tokens de hoy y de la semana del cupo (desde el día de su último reinicio, completo), con lo que costarían en euros si se pagaran por API. Los tokens son los de este equipo; el porcentaje del cupo es el de toda la cuenta. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Junto a cada nombre sale de cuándo es su cupo; un ≈ indica que está calculado. Lee los datos al arrancar, al abrir la ventana y con su botón de actualizar; el resto del tiempo no lee nada. Se cierra al hacer clic fuera. Azul hasta el 50 %, ámbar hasta el 80 % y rojo a partir de ahí.
 - **Ver detalle**, arriba en la ventana: tokens y coste por modelo (hoy, 7 o 30 días, 6 meses o un año), separados en entrada, escritura y lectura de caché y salida, el coste de cada día del último mes y un calendario con un círculo por día, mayor cuanto más se gastó. Al pasar el ratón por un día sale su desglose.
 - **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Tamaño (de la letra y las ventanas), Buscar actualización y Salir.
 
@@ -37,7 +37,7 @@ No hay que iniciar sesión ni configurar nada. El cupo es el de tu cuenta, y el 
 
 ## Qué lee
 
-- `~/.claude/projects` y `~/.codex/sessions`: tokens, y cupo de Codex.
+- `~/.claude/projects`, `~/.codex/sessions` y `~/.codex/archived_sessions`: tokens, y cupo de Codex.
 - `~/.claude.json`: cupo de Claude. Solo existe con suscripción.
 
 Codex guarda su cupo con cada uso. Claude Code solo guarda el suyo cuando lo consulta (al escribir `/usage`), así que entre consultas se calcula con lo gastado en este equipo: en cada consulta el programa aprende cuánto gasto equivale a un punto del cupo. Es una estimación: no ve lo usado en otros equipos o en claude.ai hasta la siguiente consulta. En un equipo nuevo hace falta un primer `/usage` con algo de uso para el cupo de 5 horas, y dos en la misma semana para el semanal; hasta entonces, tras un reinicio sale "sin dato: abre /usage".

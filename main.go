@@ -193,8 +193,8 @@ func panelHerramienta(nombre, herramienta string, fecha time.Time, cincoHoras, s
 		container.New(rejilla{[]float32{114, 218}},
 			texto(espaciar(nombre), colorTexto, 14, true),
 			texto(cuandoCupo(fecha, cincoHoras.estimado || semanal.estimado), colorTenue, 11.5, false)),
-		filaCupo(tr("5 horas"), cincoHoras),
-		filaCupo(tr("Semanal"), semanal),
+		filaCupo(tr("5 horas"), cincoHoras, 5*time.Hour),
+		filaCupo(tr("Semanal"), semanal, 7*24*time.Hour),
 		linea(),
 		container.New(rejilla{[]float32{114, 114, 104}},
 			etiqueta(tr("Hoy"), colorTenue), etiqueta(tr("Esta semana"), colorTenue), etiqueta(tr("14 días"), colorTenue),
@@ -218,21 +218,30 @@ func cuandoCupo(fecha time.Time, estimado bool) string {
 }
 
 // Porcentaje en grande; a su derecha, nombre, reinicio y la barra.
-func filaCupo(nombre string, c cupo) fyne.CanvasObject {
+func filaCupo(nombre string, c cupo, duracion time.Duration) fyne.CanvasObject {
 	cifra := cifras("--", colorTenue, 34)
 	signo := pila(0, hueco(15), texto("%", colorTenue, 15, false))
 	barra := nuevoMedidor(0, colorAcento, 34, true, 20)
+	barra.ritmo = c.transcurrido(duracion)
 	titulo := container.NewHBox(etiqueta(nombre, colorTexto))
+	estado := texto(describir(c), colorTenue, 11.5, false)
+	fin := c.seAgota(duracion)
+	if !fin.IsZero() {
+		estado.Text = tr("agota") + " " + momento(fin) + ", " + tr("reinicio") + " " + momento(c.reinicio)
+		estado.Color = colorDe(math.Ceil(c.actual()))
+	}
 	// Si la ventana ya se reinició, el porcentaje es 0 mientras no haya más uso; si lo hay, no se enseña.
 	if !c.reinicio.IsZero() && !c.sinCalcular {
-		titulo.Add(texto(tr("usado"), colorTenue, 11.5, false))
+		if fin.IsZero() { // con el aviso no caben los dos
+			titulo.Add(texto(tr("usado"), colorTenue, 11.5, false))
+		}
 		i := &indicador{c.actual(), c.estimado, cifra, barra}
 		i.mostrar(1)
 		indicadores = append(indicadores, i)
 	}
 	return container.New(rejilla{[]float32{102, 12, 218}},
 		margen(-2, 0, container.NewBorder(nil, nil, nil, signo, cifra)), hueco(0), pila(1,
-			container.NewBorder(nil, nil, titulo, texto(describir(c), colorTenue, 11.5, false)),
+			container.NewBorder(nil, nil, titulo, estado),
 			barra.lienzo))
 }
 
@@ -250,6 +259,38 @@ func (c cupo) actual() float64 {
 		return min(c.porcentaje, 100)
 	}
 	return 0
+}
+
+// Parte de la ventana que ya ha pasado, de 0 a 1; 0 si no hay ninguna abierta.
+func (c cupo) transcurrido(duracion time.Duration) float64 {
+	falta := time.Until(c.reinicio)
+	if falta <= 0 || falta > duracion || c.sinCalcular {
+		return 0
+	}
+	return 1 - float64(falta)/float64(duracion)
+}
+
+// Cuándo se acabará el cupo si se sigue gastando al ritmo medio de la ventana. Cero si llega al reinicio,
+// si va por debajo del 50 % o si se acabaría poco antes (menos de un séptimo de la ventana).
+func (c cupo) seAgota(duracion time.Duration) time.Time {
+	usado := c.actual()
+	lleva := c.transcurrido(duracion) * float64(duracion)
+	if lleva == 0 || usado < 50 || math.Ceil(usado) >= 100 {
+		return time.Time{}
+	}
+	fin := time.Now().Add(time.Duration(lleva * (100 - usado) / usado))
+	if fin.Add(duracion / 7).After(c.reinicio) {
+		return time.Time{}
+	}
+	return fin
+}
+
+// La hora o, si faltan más de 24 horas, solo el día de la semana.
+func momento(t time.Time) string {
+	if time.Until(t) > 24*time.Hour {
+		return tr(diasSemana[t.Local().Weekday()])
+	}
+	return t.Local().Format("15:04")
 }
 
 func describir(c cupo) string {
