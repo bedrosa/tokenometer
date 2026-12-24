@@ -8,6 +8,8 @@ Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 - **Ver detalle**, arriba en la ventana: tokens y coste por modelo (hoy, 7 o 30 días, 6 meses o un año), separados en entrada, escritura y lectura de caché y salida, el coste de cada día del último mes y un calendario con un círculo por día, mayor cuanto más se gastó. Al pasar el ratón por un día sale su desglose.
 - **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Tamaño (de la letra y las ventanas), Buscar actualización y Salir.
 
+Los símbolos de Claude y de OpenAI del fondo son marcas de sus dueños; este programa no tiene relación con ellos.
+
 ![Ventana de detalle con el calendario](docs/detalle.png)
 
 ## Instalar

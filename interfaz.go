@@ -4,6 +4,7 @@ package main
 // Paneles y medidores se dibujan píxel a píxel para que celdas y líneas salgan nítidas a cualquier escala.
 
 import (
+	"embed"
 	"fmt"
 	"image"
 	"image/color"
@@ -170,6 +171,22 @@ func panel(borde color.RGBA, contenido fyne.CanvasObject) fyne.CanvasObject {
 	m := &marco{borde: borde}
 	m.lienzo = nuevoLienzo(m.dibujar)
 	return container.NewStack(m.lienzo, contenido)
+}
+
+// Símbolos de Claude y de OpenAI, ya difuminados, para el fondo de cada panel.
+//
+//go:embed simbolos
+var simbolos embed.FS
+
+// Muy tenue, a la izquierda y de todo el alto del panel.
+func simbolo(herramienta string) fyne.CanvasObject {
+	nombre := "simbolos/" + herramienta + ".png"
+	datos, _ := simbolos.ReadFile(nombre)
+	imagen := canvas.NewImageFromResource(fyne.NewStaticResource(nombre, datos))
+	imagen.FillMode = canvas.ImageFillContain
+	imagen.Translucency = 0.82
+	imagen.SetMinSize(fyne.NewSize(168*escala, 0))
+	return container.NewBorder(nil, nil, imagen, nil)
 }
 
 func nuevoLienzo(dibujar func(ancho, alto int) image.Image) *canvas.Raster {

@@ -201,7 +201,7 @@ func panelHerramienta(nombre, herramienta string, fecha time.Time, cincoHoras, s
 			celda(usoDesde(herramienta, haceDias(1))), celda(usoDesde(herramienta, inicioSemana(semanal))),
 			container.New(layout.NewCustomPaddedLayout(2*escala, 0, 0, 0), actividad.lienzo)))
 	peor := math.Ceil(max(cincoHoras.actual(), semanal.actual()))
-	return panel(colorDe(peor), margen(10, 12, contenido))
+	return panel(colorDe(peor), container.NewStack(margen(4, 4, simbolo(herramienta)), margen(10, 12, contenido)))
 }
 
 // De cuándo es el cupo o, si se ha calculado, desde cuándo.
