@@ -21,6 +21,7 @@ var (
 	procGetWindowRect    = user32.NewProc("GetWindowRect")
 	procSetWindowPos     = user32.NewProc("SetWindowPos")
 	procSetForeground    = user32.NewProc("SetForegroundWindow")
+	procGetDpiForWindow  = user32.NewProc("GetDpiForWindow")
 )
 
 type punto struct{ X, Y int32 }
@@ -61,7 +62,14 @@ func colocar(contexto any) {
 	var r rectangulo
 	procGetWindowRect.Call(hwnd, uintptr(unsafe.Pointer(&r)))
 
-	ancho, alto, zona := r.Derecha-r.Izquierda, r.Abajo-r.Arriba, info.Trabajo
+	// Al pasar a un monitor con otra escala, Fyne cambia el tamaño de la ventana en esa proporción:
+	// se lleva primero allí, aún oculta, para calcular el sitio con el tamaño que va a tener.
+	zona := info.Trabajo
+	antes, _, _ := procGetDpiForWindow.Call(hwnd)
+	procSetWindowPos.Call(hwnd, 0, uintptr(zona.Izquierda+12), uintptr(zona.Arriba+12), 0, 0, 0x0001|0x0004|0x0010) // SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE
+	ahora, _, _ := procGetDpiForWindow.Call(hwnd)
+	ancho := (r.Derecha - r.Izquierda) * int32(ahora) / int32(antes)
+	alto := (r.Abajo - r.Arriba) * int32(ahora) / int32(antes)
 	x := min(max(cursor.X-ancho/2, zona.Izquierda+12), zona.Derecha-ancho-12)
 	y := zona.Abajo - alto - 12
 	if cursor.Y < zona.Arriba {

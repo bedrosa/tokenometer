@@ -2,10 +2,10 @@
 
 Icono en la bandeja del sistema con el cupo de Claude Code y Codex.
 
-![Ventana del monitor junto a su icono en la bandeja de Windows](docs/ventana.png)
+![Ventana con las barras de cupo de Claude y Codex](docs/ventana.png)
 
-- **Clic:** abre junto al icono una ventana con un reloj por herramienta: el arco de fuera es el cupo semanal y el de dentro, con el número grande, el de 5 horas. Lleva también su hora de reinicio y los tokens de hoy y de la semana del cupo (desde el día de su último reinicio, completo), con lo que costarían en euros si se pagaran por API. Los tokens son los de este equipo; el porcentaje del cupo es el de toda la cuenta. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Junto a cada nombre sale de cuándo es su cupo; un ≈ indica que está calculado. Lee los datos al arrancar, al abrir la ventana y con su botón de actualizar; el resto del tiempo no lee nada. Se cierra al hacer clic fuera. Azul hasta el 50 %, ámbar hasta el 80 % y rojo a partir de ahí.
-- **Ver detalle**, al pie de la ventana: tokens y coste por modelo (hoy, 7 o 30 días, 6 meses o un año), separados en entrada, escritura y lectura de caché y salida, y un calendario con un círculo por día, mayor cuanto más se gastó. Al pasar el ratón por un día sale su desglose.
+- **Clic:** abre junto al icono una ventana con un panel por herramienta y dos barras en cada uno: el cupo de 5 horas y el semanal, con su porcentaje usado y su hora de reinicio. Debajo, la actividad de los últimos 14 días y los tokens de hoy y de la semana del cupo (desde el día de su último reinicio, completo), con lo que costarían en euros si se pagaran por API. Los tokens son los de este equipo; el porcentaje del cupo es el de toda la cuenta. Solo muestra los que estén instalados: si usas solo Claude Code o solo Codex, sale solo ese. Junto a cada nombre sale de cuándo es su cupo; un ≈ indica que está calculado. Lee los datos al arrancar, al abrir la ventana y con su botón de actualizar; el resto del tiempo no lee nada. Se cierra al hacer clic fuera. Azul hasta el 50 %, ámbar hasta el 80 % y rojo a partir de ahí.
+- **Ver detalle**, arriba en la ventana: tokens y coste por modelo (hoy, 7 o 30 días, 6 meses o un año), separados en entrada, escritura y lectura de caché y salida, el coste de cada día del último mes y un calendario con un círculo por día, mayor cuanto más se gastó. Al pasar el ratón por un día sale su desglose.
 - **Clic derecho:** Iniciar con el sistema, Idioma (español o inglés), Tamaño (de la letra y las ventanas), Buscar actualización y Salir.
 
 ![Ventana de detalle con el calendario](docs/detalle.png)

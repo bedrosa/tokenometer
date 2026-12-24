@@ -14,29 +14,27 @@ var escala float32 = 1
 
 type tema struct{}
 
-// Colores propios, casi negros con un punto de azul. Los que no están aquí son los oscuros de Fyne.
-var paleta = map[fyne.ThemeColorName]color.NRGBA{
-	theme.ColorNameBackground:          {6, 10, 18, 255},
-	theme.ColorNameForeground:          {232, 242, 255, 255},
-	theme.ColorNamePlaceHolder:         {160, 181, 210, 255},
-	theme.ColorNameDisabled:            {74, 92, 120, 255},
-	theme.ColorNamePrimary:             {48, 196, 255, 255},
-	theme.ColorNameForegroundOnPrimary: {4, 18, 30, 255},
-	theme.ColorNameButton:              {16, 26, 42, 255},
-	theme.ColorNameDisabledButton:      {12, 19, 31, 255},
-	theme.ColorNameHover:               {120, 180, 255, 28},
-	theme.ColorNamePressed:             {120, 180, 255, 56},
-	theme.ColorNameFocus:               {48, 196, 255, 60},
-	theme.ColorNameSeparator:           {28, 42, 64, 255},
-	theme.ColorNameOverlayBackground:   {12, 20, 34, 255},
-	theme.ColorNameMenuBackground:      {12, 20, 34, 255},
-	theme.ColorNameScrollBar:           {120, 165, 220, 110},
-}
-
 // Siempre oscuro, sea cual sea el tema del sistema.
 func (tema) Color(nombre fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
-	if propio, ok := paleta[nombre]; ok {
-		return propio
+	switch nombre {
+	case theme.ColorNameBackground:
+		return colorFondo
+	case theme.ColorNameButton:
+		return mezclar(colorPanel, colorLinea, 0.45)
+	case theme.ColorNameDisabledButton, theme.ColorNameMenuBackground, theme.ColorNameOverlayBackground, theme.ColorNameInputBackground:
+		return colorPanel
+	case theme.ColorNameSeparator, theme.ColorNameInputBorder, theme.ColorNameScrollBar:
+		return colorLinea
+	case theme.ColorNameForeground:
+		return colorTexto
+	case theme.ColorNamePlaceHolder:
+		return colorTenue
+	case theme.ColorNamePrimary, theme.ColorNameHyperlink:
+		return colorAcento
+	case theme.ColorNameForegroundOnPrimary:
+		return colorFondo
+	case theme.ColorNameHover, theme.ColorNameFocus, theme.ColorNamePressed, theme.ColorNameSelection:
+		return color.NRGBA{colorAcento.R, colorAcento.G, colorAcento.B, 50}
 	}
 	return theme.DefaultTheme().Color(nombre, theme.VariantDark)
 }
@@ -50,6 +48,15 @@ func (tema) Icon(nombre fyne.ThemeIconName) fyne.Resource {
 }
 
 func (tema) Size(nombre fyne.ThemeSizeName) float32 {
+	switch nombre {
+	case theme.SizeNameButtonRadius, theme.SizeNameInputRadius, theme.SizeNameMenuRadius, theme.SizeNamePopupRadius,
+		theme.SizeNameSelectionRadius, theme.SizeNameScrollBarRadius:
+		return 0 // todo en ángulo recto
+	case theme.SizeNameText:
+		return 12 * escala
+	case theme.SizeNameInnerPadding:
+		return 6 * escala
+	}
 	return theme.DefaultTheme().Size(nombre) * escala
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"image/color"
 	"image/png"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -75,7 +76,7 @@ func alternarVentana() {
 		ventana.SetCloseIntercept(ocultarVentana) // cerrarla solo la oculta
 	}
 	actualizar()
-	moverEsferas(0) // Fyne la dibuja al mostrarla: sin esto se vería un instante el final de la animación
+	avanzar(0) // Show ya dibuja la ventana: que no se vea un instante el valor final
 	ventana.Show()
 	ventana.(driver.NativeWindow).RunNative(colocar) // necesita la ventana ya mostrada
 	ventana.RequestFocus()
@@ -155,94 +156,90 @@ func alternarInicio() {
 
 // Solo muestra las herramientas instaladas en este equipo (las que tienen su carpeta en el perfil).
 func vista(cupos [4]cupo) fyne.CanvasObject {
-	hayClaude := instalado(".claude")
-	hayCodex := instalado(".codex")
-	margen := layout.NewCustomPaddedLayout(4*escala, 8*escala, 4*escala, 12*escala)
-	esferas = nil
-
-	if !hayClaude && !hayCodex {
-		aviso := texto(tr("No se ha encontrado Claude Code ni Codex en este equipo."), theme.Color(theme.ColorNamePlaceHolder), 13, false)
-		return conFondo(container.New(layout.NewCustomPaddedLayout(18*escala, 16*escala, 22*escala, 22*escala), aviso))
+	indicadores, tiras = nil, nil
+	paneles := pila(6, cabecera())
+	if instalado(".claude") {
+		paneles.Add(panelHerramienta("Claude", "claude", fechaCupoClaude, cupos[0], cupos[1]))
 	}
-
-	contenido := container.New(layout.NewCustomPaddedVBoxLayout(0))
-	if hayClaude {
-		contenido.Add(instrumento("Claude", "claude", fechaCupoClaude, cupos[0], cupos[1]))
-	}
-	if hayCodex {
+	if instalado(".codex") {
 		fecha, _ := time.Parse(time.RFC3339, fechaCupoCodex)
-		contenido.Add(instrumento("Codex", "codex", fecha, cupos[2], cupos[3]))
+		paneles.Add(panelHerramienta("Codex", "codex", fecha, cupos[2], cupos[3]))
 	}
-	verDetalle := widget.NewButtonWithIcon(tr("Ver detalle"), theme.NavigateNextIcon(), abrirDetalle)
-	verDetalle.IconPlacement = widget.ButtonIconTrailingText
-	verDetalle.Importance = widget.LowImportance
-	contenido.Add(aLaDerecha(verDetalle))
-
-	// Botón de actualizar arriba a la derecha, encima del primer instrumento.
-	recargar := widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), recargarVentana)
-	recargar.Importance = widget.LowImportance
-	return conFondo(container.New(margen, container.NewStack(contenido, container.NewVBox(aLaDerecha(recargar)))))
+	if len(paneles.Objects) == 1 {
+		paneles.Add(texto(tr("No se ha encontrado Claude Code ni Codex en este equipo."), colorTenue, 13, false))
+	}
+	return container.NewStack(canvas.NewRectangle(colorFondo), margen(10, 12, paneles))
 }
 
-// Un botón pegado a la derecha: su margen interior queda fuera, para que el dibujo acabe donde los textos.
-func aLaDerecha(boton *widget.Button) fyne.CanvasObject {
-	return container.New(layout.NewCustomPaddedLayout(0, 0, 0, -10*escala), container.NewHBox(layout.NewSpacer(), boton))
+// Nombre del programa y, a la derecha, los botones de detalle y de actualizar.
+func cabecera() fyne.CanvasObject {
+	verDetalle := conBorde(widget.NewButton(espaciar(tr("Ver detalle")), abrirDetalle), false)
+	refrescar := conBorde(widget.NewButtonWithIcon("", theme.ViewRefreshIcon(), recargar), false)
+	return container.NewBorder(nil, nil, texto(espaciar("TokenSlop"), colorAcento, 13, true), container.NewHBox(verDetalle, refrescar),
+		pila(0, layout.NewSpacer(), linea(), layout.NewSpacer()))
 }
 
-func recargarVentana() {
+func recargar() {
 	actualizar()
 	animar()
 }
 
-// Texto alineado a la derecha, para las columnas de números.
-func numero(contenido string, c color.Color) *canvas.Text {
-	t := texto(contenido, c, 13, false)
-	t.Alignment = fyne.TextAlignTrailing
-	return t
+// Los dos cupos de una herramienta y, debajo, lo gastado en este equipo. El borde lleva el color
+// del cupo más gastado de los dos.
+func panelHerramienta(nombre, herramienta string, fecha time.Time, cincoHoras, semanal cupo) fyne.CanvasObject {
+	actividad := nuevaTira(herramienta, 14, 14, 5, 20)
+	tiras = append(tiras, actividad)
+	contenido := pila(6,
+		container.New(rejilla{[]float32{114, 218}},
+			texto(espaciar(nombre), colorTexto, 14, true),
+			texto(cuandoCupo(fecha, cincoHoras.estimado || semanal.estimado), colorTenue, 11.5, false)),
+		filaCupo(tr("5 horas"), cincoHoras),
+		filaCupo(tr("Semanal"), semanal),
+		linea(),
+		container.New(rejilla{[]float32{114, 114, 104}},
+			etiqueta(tr("Hoy"), colorTenue), etiqueta(tr("Esta semana"), colorTenue), etiqueta(tr("14 días"), colorTenue),
+			celda(usoDesde(herramienta, haceDias(1))), celda(usoDesde(herramienta, inicioSemana(semanal))),
+			container.New(layout.NewCustomPaddedLayout(2*escala, 0, 0, 0), actividad.lienzo)))
+	peor := math.Ceil(max(cincoHoras.actual(), semanal.actual()))
+	return panel(colorDe(peor), margen(10, 12, contenido))
 }
 
-// Tokens gastados en este equipo, hoy y en la semana del cupo, y en gris su coste estimado por API.
-func consumo(herramienta string, semanal cupo) fyne.CanvasObject {
-	normal := theme.Color(theme.ColorNameForeground)
-	gris := theme.Color(theme.ColorNamePlaceHolder)
-	hoy := usoDesde(herramienta, haceDias(1))
-	semana := usoDesde(herramienta, inicioSemana(semanal))
-	junto := layout.NewCustomPaddedVBoxLayout(-1 * escala)
-	return container.NewGridWithColumns(2,
-		container.New(junto, texto(strings.ToUpper(tr("Hoy")), gris, 11, false),
-			texto(abreviar(hoy.tokens()), normal, 17, false), texto(formatoCoste(hoy.Dolares), gris, 13, false)),
-		container.New(junto, texto(strings.ToUpper(tr("Esta semana")), gris, 11, false),
-			texto(abreviar(semana.tokens()), normal, 17, false), texto(formatoCoste(semana.Dolares), gris, 13, false)),
-	)
-}
-
-func texto(contenido string, c color.Color, tamano float32, negrita bool) *canvas.Text {
-	t := canvas.NewText(contenido, c)
-	t.TextSize = tamano * escala
-	t.TextStyle.Bold = negrita
-	return t
-}
-
-func hueco(alto float32) fyne.CanvasObject {
-	r := canvas.NewRectangle(color.Transparent)
-	r.SetMinSize(fyne.NewSize(0, alto*escala))
-	return r
-}
-
-// Nombre de la herramienta y, debajo en gris, de cuándo es su cupo o desde cuándo se calcula.
-func titulo(nombre string, fecha time.Time, estimado bool) fyne.CanvasObject {
-	cuando := ""
-	if fecha.Unix() > 0 {
-		f := fecha.Local()
-		cuando = tr("actualizado")
-		if estimado {
-			cuando = tr("estimado desde")
-		}
-		cuando += " " + tr(diasSemana[f.Weekday()]) + f.Format(" 2, 15:04")
+// De cuándo es el cupo o, si se ha calculado, desde cuándo.
+func cuandoCupo(fecha time.Time, estimado bool) string {
+	if fecha.Unix() <= 0 {
+		return ""
 	}
-	return container.New(layout.NewCustomPaddedVBoxLayout(0),
-		texto(nombre, theme.Color(theme.ColorNameForeground), 18, true),
-		texto(cuando, theme.Color(theme.ColorNamePlaceHolder), 12, false))
+	prefijo := tr("actualizado")
+	if estimado {
+		prefijo = tr("estimado desde")
+	}
+	f := fecha.Local()
+	return prefijo + " " + tr(diasSemana[f.Weekday()]) + f.Format(" 2, 15:04")
+}
+
+// Porcentaje en grande; a su derecha, nombre, reinicio y la barra.
+func filaCupo(nombre string, c cupo) fyne.CanvasObject {
+	cifra := cifras("--", colorTenue, 34)
+	signo := pila(0, hueco(15), texto("%", colorTenue, 15, false))
+	barra := nuevoMedidor(0, colorAcento, 34, true, 20)
+	titulo := container.NewHBox(etiqueta(nombre, colorTexto))
+	// Si la ventana ya se reinició, el porcentaje es 0 mientras no haya más uso; si lo hay, no se enseña.
+	if !c.reinicio.IsZero() && !c.sinCalcular {
+		titulo.Add(texto(tr("usado"), colorTenue, 11.5, false))
+		i := &indicador{c.actual(), c.estimado, cifra, barra}
+		i.mostrar(1)
+		indicadores = append(indicadores, i)
+	}
+	return container.New(rejilla{[]float32{102, 12, 218}},
+		margen(-2, 0, container.NewBorder(nil, nil, nil, signo, cifra)), hueco(0), pila(1,
+			container.NewBorder(nil, nil, titulo, texto(describir(c), colorTenue, 11.5, false)),
+			barra.lienzo))
+}
+
+// Tokens y, más tenue, su coste estimado por API.
+func celda(u uso) fyne.CanvasObject {
+	return container.New(layout.NewCustomPaddedHBoxLayout(8*escala),
+		cifras(abreviar(u.tokens()), colorTexto, 12.5), cifras(formatoCoste(u.Dolares), colorTenue, 12.5))
 }
 
 // ---- Datos y formato ----
@@ -285,16 +282,6 @@ func inicioSemana(c cupo) string {
 		inicio = c.reinicio
 	}
 	return inicio.Local().Format(formatoDia)
-}
-
-func colorDe(p float64) color.NRGBA {
-	if p >= 80 {
-		return color.NRGBA{255, 66, 76, 255} // rojo del 80 % al 100 %
-	}
-	if p >= 50 {
-		return color.NRGBA{255, 170, 44, 255} // ámbar del 50 % al 80 %
-	}
-	return color.NRGBA{48, 196, 255, 255} // cian hasta el 50 %
 }
 
 // Icono: "TS" (TokenSlop) en blanco sobre un círculo negro, a 32 píxeles, el tamaño que carga Windows.

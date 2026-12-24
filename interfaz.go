@@ -1,14 +1,13 @@
 package main
 
-// Piezas de dibujo de la ventana: una esfera por herramienta, como la de un instrumento.
-// Lleva dos arcos: el de fuera, continuo, es el cupo semanal y el de dentro, de láminas, el de 5 horas,
-// con su porcentaje en el núcleo. Los dos empiezan abajo, donde está su nombre, y acaban a la derecha,
-// donde estaría el 100 %.
+// Piezas de la interfaz: paleta, paneles, medidores de celdas y la animación de entrada.
+// Paneles y medidores se dibujan píxel a píxel para que celdas y líneas salgan nítidas a cualquier escala.
 
 import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"math"
 	"strings"
 	"time"
@@ -17,408 +16,375 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/layout"
-	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
-// Medidas de un instrumento, sin aplicar escala.
-const (
-	anchoInstrumento = 364
-	ladoEsfera       = 184
-	radioSemanal     = 75
-	radioCinco       = 53
-	radioNucleo      = 41
-	radioPlaca       = 80
-	giro             = 1.5 * math.Pi // lo que recorre un arco al 100 %: tres cuartos de vuelta
-)
-
-type esfera struct {
-	cinco, semanal           cupo
-	avance                   float64 // de 0 a 1 mientras se anima; 1 es el dibujo final
-	fondo                    *canvas.Raster
-	cifraCinco, cifraSemanal *canvas.Text
-}
-
 var (
-	esferas  []*esfera // las de la ventana
-	arranque *fyne.Animation
+	colorFondo  = color.RGBA{4, 6, 9, 255}
+	colorPanel  = color.RGBA{10, 15, 21, 255}
+	colorLinea  = color.RGBA{34, 47, 60, 255}
+	colorTexto  = color.RGBA{230, 239, 245, 255}
+	colorTenue  = color.RGBA{150, 171, 187, 255}
+	colorAcento = color.RGBA{64, 208, 255, 255}
+	colorAmbar  = color.RGBA{255, 166, 38, 255}
+	colorRojo   = color.RGBA{255, 66, 66, 255}
+	colorBlanco = color.RGBA{255, 255, 255, 255}
 )
 
-// Los arcos suben desde cero y los números cuentan hasta su valor. Dura menos de un segundo y no se repite.
-func animar() {
-	if arranque != nil {
-		arranque.Stop()
+func colorDe(p float64) color.RGBA {
+	if p >= 80 {
+		return colorRojo // del 80 % al 100 %
 	}
-	moverEsferas(0)
-	arranque = fyne.NewAnimation(850*time.Millisecond, moverEsferas)
-	arranque.Curve = fyne.AnimationEaseOut
-	arranque.Start()
+	if p >= 50 {
+		return colorAmbar // del 50 % al 80 %
+	}
+	return colorAcento // hasta el 50 %
 }
 
-func moverEsferas(avance float32) {
-	for _, e := range esferas {
-		e.avance = float64(avance)
-		e.cifraCinco.Text = cifra(e.cinco, e.avance)
-		e.cifraSemanal.Text = cifraSemanal(e.semanal, e.avance)
-		e.fondo.Refresh()
-		e.cifraCinco.Refresh()
-		e.cifraSemanal.Refresh()
+// De a (cantidad 0) a b (cantidad 1).
+func mezclar(a, b color.RGBA, cantidad float64) color.RGBA {
+	return color.RGBA{
+		uint8(float64(a.R) + (float64(b.R)-float64(a.R))*cantidad),
+		uint8(float64(a.G) + (float64(b.G)-float64(a.G))*cantidad),
+		uint8(float64(a.B) + (float64(b.B)-float64(a.B))*cantidad),
+		uint8(float64(a.A) + (float64(b.A)-float64(a.A))*cantidad),
 	}
 }
 
-// Una herramienta: su esfera a la izquierda y, a la derecha, el nombre, los tokens y los reinicios.
-func instrumento(nombre, herramienta string, fecha time.Time, cinco, semanal cupo) fyne.CanvasObject {
-	claro := theme.Color(theme.ColorNameForeground)
-	e := &esfera{cinco: cinco, semanal: semanal, avance: 1}
-	e.fondo = canvas.NewRaster(e.dibujar)
-	e.cifraCinco = texto(cifra(cinco, 1), claro, 40, false)
-	e.cifraCinco.Alignment = fyne.TextAlignCenter
-	e.cifraSemanal = texto(cifraSemanal(semanal, 1), colorCupo(semanal), 20, true)
-	esferas = append(esferas, e)
+// ---- Textos ----
 
-	aproximado, signo, usado := "", "", ""
-	if cinco.conocido() {
-		signo, usado = "%", tr("usado")
-	} else {
-		e.cifraCinco.Color = colorCupo(cinco)
+func texto(contenido string, c color.Color, tamano float32, negrita bool) *canvas.Text {
+	t := canvas.NewText(contenido, c)
+	t.TextSize = tamano * escala
+	t.TextStyle.Bold = negrita
+	return t
+}
+
+// Mayúsculas con las letras separadas por un espacio fino.
+func espaciar(contenido string) string {
+	return strings.Join(strings.Split(strings.ToUpper(contenido), ""), "\u200a")
+}
+
+func etiqueta(contenido string, c color.Color) *canvas.Text {
+	return texto(espaciar(contenido), c, 11.5, true)
+}
+
+// Cifras de ancho fijo, alineadas a la derecha para que cuadren en columnas.
+func cifras(contenido string, c color.Color, tamano float32) *canvas.Text {
+	t := texto(contenido, c, tamano, false)
+	t.TextStyle.Monospace = true
+	t.Alignment = fyne.TextAlignTrailing
+	return t
+}
+
+// ---- Distribución ----
+
+func hueco(alto float32) fyne.CanvasObject {
+	r := canvas.NewRectangle(color.Transparent)
+	r.SetMinSize(fyne.NewSize(0, alto*escala))
+	return r
+}
+
+func linea() fyne.CanvasObject {
+	r := canvas.NewRectangle(colorLinea)
+	r.SetMinSize(fyne.NewSize(0, 1.3)) // 1 píxel con la escala 0,77
+	return r
+}
+
+// Uno debajo de otro, con la separación indicada.
+func pila(separacion float32, objetos ...fyne.CanvasObject) *fyne.Container {
+	return container.New(layout.NewCustomPaddedVBoxLayout(separacion*escala), objetos...)
+}
+
+func margen(vertical, horizontal float32, objeto fyne.CanvasObject) *fyne.Container {
+	v, h := vertical*escala, horizontal*escala
+	return container.New(layout.NewCustomPaddedLayout(v, v, h, h), objeto)
+}
+
+// Botón con borde; el elegido entre varios, en el color de acento.
+func conBorde(boton *widget.Button, elegido bool) fyne.CanvasObject {
+	boton.Importance = widget.LowImportance // sin fondo propio
+	fondo := canvas.NewRectangle(colorPanel)
+	fondo.StrokeColor = colorLinea
+	fondo.StrokeWidth = 1.3
+	if elegido {
+		fondo.FillColor = mezclar(colorPanel, colorAcento, 0.25)
+		fondo.StrokeColor = colorAcento
 	}
-	if cinco.estimado {
-		aproximado = "≈"
+	return container.NewStack(fondo, boton)
+}
+
+// Tabla con el ancho de cada columna; si sobra sitio, crecen en proporción.
+type rejilla struct {
+	columnas []float32
+}
+
+func (r rejilla) ancho() float32 {
+	var total float32
+	for _, c := range r.columnas {
+		total += c
 	}
-	if cinco.actual() > 99 {
-		e.cifraCinco.TextSize = 29 * escala // para que quepan tres cifras
+	return total
+}
+
+func (r rejilla) altoFila(objetos []fyne.CanvasObject, primero int) float32 {
+	var alto float32
+	for _, o := range objetos[primero:min(primero+len(r.columnas), len(objetos))] {
+		alto = max(alto, o.MinSize().Height)
 	}
-	centro := container.New(layout.NewCustomPaddedHBoxLayout(1*escala),
-		container.NewCenter(texto(aproximado, colorCupo(cinco), 16, true)),
-		sitioFijo(e.cifraCinco),
-		container.NewCenter(texto(signo, colorCupo(cinco), 15, true)))
-	return container.New(distribucion{},
-		e.fondo,
-		centro,
-		texto(strings.ToUpper(tr("5 horas")), claro, 11, false),
-		texto(usado, claro, 11, false),
-		titulo(nombre, fecha, cinco.estimado || semanal.estimado),
-		consumo(herramienta, semanal),
-		lectura(tr("5 horas"), cinco),
-		lectura(tr("Semanal"), semanal, sitioFijo(e.cifraSemanal)),
-	)
+	return alto
 }
 
-// Reserva el ancho del valor final: lo de alrededor no se mueve mientras el número cuenta.
-func sitioFijo(t *canvas.Text) fyne.CanvasObject {
-	return container.NewGridWrap(t.MinSize(), t)
-}
-
-// Prolonga un arco hacia la derecha: su nombre, el valor si no está en el centro de la esfera y el reinicio.
-func lectura(nombre string, c cupo, valor ...fyne.CanvasObject) fyne.CanvasObject {
-	izquierda := container.NewHBox(texto(strings.ToUpper(nombre), theme.Color(theme.ColorNameForeground), 11, true))
-	izquierda.Objects = append(izquierda.Objects, valor...)
-	linea := canvas.NewHorizontalGradient(conAlfa(colorCupo(c), 170), conAlfa(colorCupo(c), 20))
-	linea.SetMinSize(fyne.NewSize(0, 1))
-	return container.NewBorder(nil, nil, izquierda, texto(describir(c), theme.Color(theme.ColorNamePlaceHolder), 12, false),
-		container.NewVBox(layout.NewSpacer(), linea, layout.NewSpacer()))
-}
-
-func conAlfa(c color.NRGBA, alfa uint8) color.NRGBA {
-	c.A = alfa
-	return c
-}
-
-// Coloca las piezas en el orden en que las añade instrumento(). Cada lectura queda a la altura del
-// comienzo de su arco.
-type distribucion struct{}
-
-func (distribucion) MinSize(_ []fyne.CanvasObject) fyne.Size {
-	return fyne.NewSize(anchoInstrumento*escala, ladoEsfera*escala)
-}
-
-func (distribucion) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {
-	centro := ladoEsfera / 2 * escala
-	objetos[0].Resize(fyne.NewSquareSize(ladoEsfera * escala))
-	for i, altura := range []float32{0, -25, 25} { // número, "5 horas" y "usado"
-		pieza := objetos[1+i]
-		pieza.Resize(pieza.MinSize())
-		pieza.Move(fyne.NewPos(centro-pieza.MinSize().Width/2, centro+altura*escala-pieza.MinSize().Height/2))
+func (r rejilla) MinSize(objetos []fyne.CanvasObject) fyne.Size {
+	var alto float32
+	for i := 0; i < len(objetos); i += len(r.columnas) {
+		alto += r.altoFila(objetos, i)
 	}
-	for i, altura := range []float32{8, 62} { // nombre y consumo
-		pieza := objetos[4+i]
-		pieza.Move(fyne.NewPos((ladoEsfera+3)*escala, altura*escala))
-		pieza.Resize(fyne.NewSize(tamano.Width-(ladoEsfera+3)*escala, pieza.MinSize().Height))
-	}
-	for i, radio := range []float32{radioCinco, radioSemanal} {
-		fila := objetos[6+i]
-		alto := fila.MinSize().Height
-		fila.Move(fyne.NewPos(centro+12*escala, centro+radio*escala-alto/2))
-		fila.Resize(fyne.NewSize(tamano.Width-centro-12*escala, alto))
+	return fyne.NewSize(r.ancho()*escala, alto)
+}
+
+func (r rejilla) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {
+	var y float32
+	for i := 0; i < len(objetos); i += len(r.columnas) {
+		var x float32
+		alto := r.altoFila(objetos, i)
+		for j, o := range objetos[i:min(i+len(r.columnas), len(objetos))] {
+			ancho := r.columnas[j] * tamano.Width / r.ancho()
+			o.Move(fyne.NewPos(x, y))
+			o.Resize(fyne.NewSize(ancho, alto))
+			x += ancho
+		}
+		y += alto
 	}
 }
 
-// Porcentaje hacia arriba, como en /usage.
-func cifra(c cupo, avance float64) string {
-	if !c.conocido() {
-		return "—"
-	}
-	return fmt.Sprintf("%.0f", math.Ceil(c.actual()*avance))
+// ---- Panel ----
+
+// Fondo con dos esquinas cortadas y las otras dos marcadas con el color del borde.
+type marco struct {
+	borde  color.RGBA
+	lienzo *canvas.Raster
 }
 
-func cifraSemanal(c cupo, avance float64) string {
-	if !c.conocido() {
-		return "—"
-	}
-	if c.estimado {
-		return "≈" + cifra(c, avance) + "%"
-	}
-	return cifra(c, avance) + "%"
+func panel(borde color.RGBA, contenido fyne.CanvasObject) fyne.CanvasObject {
+	m := &marco{borde: borde}
+	m.lienzo = nuevoLienzo(m.dibujar)
+	return container.NewStack(m.lienzo, contenido)
 }
 
-func (c cupo) conocido() bool {
-	return !c.reinicio.IsZero() && !c.sinCalcular
+func nuevoLienzo(dibujar func(ancho, alto int) image.Image) *canvas.Raster {
+	r := canvas.NewRaster(dibujar)
+	r.ScaleMode = canvas.ImageScalePixels // sin suavizar: ya se dibuja a su tamaño
+	return r
 }
 
-func colorCupo(c cupo) color.NRGBA {
-	if !c.conocido() {
-		return paleta[theme.ColorNameDisabled]
-	}
-	return colorDe(math.Ceil(c.actual())) // el del número que se ve
-}
-
-// ---- Dibujo de la esfera ----
-
-// Luz de un punto: rojo, verde y azul, que se van sumando.
-type luz [3]float64
-
-func (l *luz) sumar(c color.NRGBA, cantidad float64) {
-	l[0] += float64(c.R) * cantidad
-	l[1] += float64(c.G) * cantidad
-	l[2] += float64(c.B) * cantidad
-}
-
-// Un arco de la esfera, con lo que lleva lleno en este momento de la animación.
-type arco struct {
-	radio, grosor    float64
-	laminas          float64 // en cuántas piezas está cortado; 0 si es continuo
-	lleno            float64 // de 0 a 1
-	cabezaX, cabezaY float64 // donde acaba la parte llena
-	conocido         bool    // sin dato solo se ve el carril
-	tono             color.NRGBA
-}
-
-func nuevoArco(c cupo, avance, radio, grosor, laminas float64) arco {
-	lleno := c.actual() / 100 * avance
-	x, y := puntoArco(radio, lleno)
-	return arco{radio, grosor, laminas, lleno, x, y, c.conocido(), colorCupo(c)}
-}
-
-func (e *esfera) dibujar(ancho, alto int) image.Image {
-	semanal := nuevoArco(e.semanal, e.avance, radioSemanal, 5, 0)
-	cinco := nuevoArco(e.cinco, e.avance, radioCinco, 13, 40)
+func (m *marco) dibujar(ancho, alto int) image.Image {
 	imagen := image.NewRGBA(image.Rect(0, 0, ancho, alto))
-	pixel := ladoEsfera / float64(ancho) // lo que mide un píxel
-	for j := 0; j < alto; j++ {
-		for i := 0; i < ancho; i++ {
-			x := (float64(i)+0.5)*pixel - ladoEsfera/2
-			y := (float64(j)+0.5)*pixel - ladoEsfera/2
-			l := luzEn(x, y, pixel, semanal, cinco)
-			// Tan opaco como luminoso: donde no hay luz se ve el fondo de la ventana.
-			imagen.SetRGBA(i, j, color.RGBA{uint8(min(l[0], 255)), uint8(min(l[1], 255)), uint8(min(l[2], 255)),
-				uint8(min(max(l[0], l[1], l[2]), 255))})
+	unidad := float64(ancho) / float64(m.lienzo.Size().Width) * float64(escala)
+	grosor := max(1, math.Round(unidad))
+	corte := 12 * unidad
+	brazo := int(16 * unidad) // largo de las marcas de las esquinas
+	for y := range alto {
+		fondo := mezclar(colorPanel, m.borde, 0.06*(1-float64(y)/float64(alto))) // algo más claro arriba
+		for x := range ancho {
+			derecha, abajo := ancho-1-x, alto-1-y
+			// Distancia al borde más cercano; negativa en las esquinas cortadas.
+			distancia := min(float64(min(x, y, derecha, abajo)),
+				(float64(derecha+y)-corte)/math.Sqrt2, (float64(x+abajo)-corte)/math.Sqrt2)
+			if distancia <= -1 {
+				continue
+			}
+			c := fondo
+			if distancia < grosor {
+				raya := colorLinea
+				if max(x, y) < brazo || max(derecha, abajo) < brazo {
+					raya = m.borde
+				}
+				c = mezclar(c, raya, min(1, grosor-distancia))
+			}
+			imagen.SetRGBA(x, y, mezclar(color.RGBA{}, c, min(1, 1+distancia)))
 		}
 	}
 	return imagen
 }
 
-var (
-	azulado = color.NRGBA{120, 165, 220, 255}
-	blanco  = color.NRGBA{255, 255, 255, 255}
-)
+// ---- Medidores ----
 
-// La luz de un punto de la esfera, medido desde su centro.
-func luzEn(x, y, pixel float64, semanal, cinco arco) luz {
-	var l luz
-	radio := math.Hypot(x, y)
-	if radio > ladoEsfera/2 {
-		return l
-	}
-	// Parte del recorrido: 0 abajo, 1 a la derecha. En el hueco entre los dos, negativa cerca del comienzo.
-	recorrido := math.Atan2(-x, y) / giro
-	if recorrido < -1.0/6 {
-		recorrido += 4.0 / 3
-	}
-
-	// Placa sobre la que van los arcos, con la luz desde arriba.
-	l.sumar(azulado, (0.05-0.045*y/radioPlaca)*cobertura(radioPlaca-radio, pixel))
-	// Núcleo: el borde arde con el color del cupo de 5 horas y su luz cae hacia el centro.
-	if cinco.conocido && radio < radioNucleo {
-		l.sumar(cinco.tono, 0.5*resplandor(radioNucleo-radio, 7))
-	}
-	l.sumar(cinco.tono, 0.8*resplandor(radio-radioNucleo, 1.1))
-
-	marcas(&l, radio, recorrido, pixel, semanal)
-	semanal.iluminar(&l, x, y, radio, recorrido, pixel)
-	cinco.iluminar(&l, x, y, radio, recorrido, pixel)
-	return l
+// Barra de celdas: encendidas hasta la fracción, con resplandor y la última más brillante.
+type medidor struct {
+	fraccion float64
+	color    color.RGBA
+	celdas   int
+	zonas    bool // las celdas apagadas insinúan el color de su nivel
+	lienzo   *canvas.Raster
 }
 
-// Escala exterior, como la de un cuentavueltas: una marca cada 2 % y otra más larga cada 10 %, del color
-// de su nivel. Las que ya ha pasado el arco semanal están encendidas.
-func marcas(l *luz, radio, recorrido, pixel float64, semanal arco) {
-	n := math.Round(recorrido * 50)
-	if radio < radioPlaca || n < 0 || n > 50 {
-		return
-	}
-	lado := math.Abs(recorrido*50-n) / 50 * giro * radio // distancia a la marca más cercana
-	fuerza, largo := 0.4, 3.0
-	if math.Mod(n, 5) == 0 {
-		fuerza, largo = 0.7, 6.0
-	}
-	if semanal.conocido && n <= semanal.lleno*50 {
-		fuerza += 0.3
-	}
-	l.sumar(colorDe(n*2), fuerza*cobertura(0.55-lado, pixel)*cobertura(largo/2-math.Abs(radio-82-largo/2), pixel))
+func nuevoMedidor(fraccion float64, c color.RGBA, celdas int, zonas bool, alto float32) *medidor {
+	m := &medidor{fraccion: fraccion, color: c, celdas: celdas, zonas: zonas}
+	m.lienzo = nuevoLienzo(m.dibujar)
+	m.lienzo.SetMinSize(fyne.NewSize(0, alto*escala))
+	return m
 }
 
-// El carril apagado, la parte llena con su resplandor, más viva hacia el final, y la cabeza brillante.
-func (a arco) iluminar(l *luz, x, y, radio, recorrido, pixel float64) {
-	corte := 1.0
-	if a.laminas > 0 {
-		n := recorrido * a.laminas
-		corte = cobertura(math.Abs(n-math.Round(n))/a.laminas*giro*radio-0.6, pixel)
-		if recorrido < 0 || recorrido > 1 {
-			corte = 0
+func (m *medidor) dibujar(ancho, alto int) image.Image {
+	imagen := image.NewRGBA(image.Rect(0, 0, ancho, alto))
+	// El número de celdas se ajusta para que todas midan casi lo mismo en píxeles.
+	paso := max(2, math.Round(float64(ancho)/float64(m.celdas)))
+	celdas := int(math.Round(float64(ancho) / paso))
+	separacion := max(1, int(paso/4))
+	halo := alto / 4 // sitio del resplandor, encima y debajo de las celdas
+	encendidas := int(math.Ceil(m.fraccion * float64(celdas)))
+
+	if encendidas > 0 {
+		m.dibujarHalo(imagen, encendidas*ancho/celdas-separacion, halo)
+	}
+	for i := range celdas {
+		celda := image.Rect(i*ancho/celdas, halo, (i+1)*ancho/celdas-separacion, alto-halo)
+		c := mezclar(colorPanel, colorLinea, 0.8)
+		if m.zonas {
+			c = mezclar(colorPanel, colorDe(100*float64(i)/float64(celdas)), 0.17)
+		}
+		if encendidas > 0 {
+			reflejo := max(0, 1-float64(i-encendidas+1)/5) // el resplandor alcanza a las primeras apagadas
+			c = mezclar(c, m.color, 0.4*reflejo*reflejo)
+		}
+		if i < encendidas {
+			c = mezclar(colorPanel, m.color, 0.45+0.5*float64(i+1)/float64(encendidas))
+		}
+		if i == encendidas-1 {
+			c = mezclar(m.color, colorBlanco, 0.65)
+			celda.Min.Y -= halo / 2
+			celda.Max.Y += halo / 2
+		}
+		draw.Draw(imagen, celda, image.NewUniform(c), image.Point{}, draw.Src)
+	}
+	return imagen
+}
+
+// Resplandor alrededor de las celdas encendidas, más fuerte junto a la última.
+func (m *medidor) dibujarHalo(imagen *image.RGBA, fin, halo int) {
+	ancho, alto := imagen.Rect.Dx(), imagen.Rect.Dy()
+	centro, radio := float64(alto)/2, float64(alto)
+	for y := range alto {
+		fuera := float64(max(halo-y, y-(alto-1-halo), 0)) / float64(halo+1)
+		for x := range ancho {
+			fuerza := 0.0
+			if x < fin {
+				fuerza = 0.3 * (1 - fuera) * (1 - fuera) * float64(x) / float64(fin)
+			}
+			cerca := max(0, 1-math.Hypot(float64(x-fin), float64(y)-centro)/radio)
+			fuerza = min(1, fuerza+0.5*cerca*cerca*(1-fuera))
+			imagen.SetRGBA(x, y, mezclar(color.RGBA{}, m.color, fuerza))
 		}
 	}
-	carril := corte * cobertura(a.grosor/2-distanciaArco(x, y, radio, recorrido, a.radio, 1), pixel)
-	if !a.conocido {
-		l.sumar(azulado, 0.16*carril)
-		return
+}
+
+// Gasto de los últimos días: una columna de celdas por día, hoy la última y más brillante.
+type tira struct {
+	valores []float64
+	maximo  float64
+	periodo int // cuántos de los últimos días van destacados
+	filas   int
+	avance  float64 // lo que lleva subido en la animación de entrada, de 0 a 1
+	lienzo  *canvas.Raster
+}
+
+func nuevaTira(herramienta string, dias, periodo, filas int, alto float32) *tira {
+	porDia := map[string]float64{}
+	for k, u := range historial {
+		if k.Herramienta == herramienta {
+			porDia[k.Dia] += u.Dolares
+		}
 	}
-	distancia := distanciaArco(x, y, radio, recorrido, a.radio, a.lleno)
-	relleno := corte * cobertura(a.grosor/2-distancia, pixel)
-	if a.laminas > 0 && recorrido > a.lleno {
-		relleno = 0 // las láminas acaban en la aguja, sin punta redonda
+	t := &tira{periodo: periodo, filas: filas, avance: 1}
+	for i := dias; i > 0; i-- {
+		valor := porDia[haceDias(i)]
+		t.valores = append(t.valores, valor)
+		t.maximo = max(t.maximo, valor)
 	}
-	brillo := 0.45
-	if a.lleno > 0 {
-		brillo += 0.55 * max(0, min(recorrido/a.lleno, 1))
+	t.lienzo = nuevoLienzo(t.dibujar)
+	t.lienzo.SetMinSize(fyne.NewSize(0, alto*escala))
+	return t
+}
+
+func (t *tira) dibujar(ancho, alto int) image.Image {
+	imagen := image.NewRGBA(image.Rect(0, 0, ancho, alto))
+	dias := len(t.valores)
+	fila := max(2, alto/t.filas)
+	separacion := max(1, fila/4)
+	entreDias := min(separacion, ancho/dias/3) // con muchos días las columnas van pegadas
+	for i, v := range t.valores {
+		encendidas := 0
+		if v > 0 {
+			encendidas = int(math.Ceil(float64(t.filas) * v / t.maximo * t.avance))
+		}
+		encendida := mezclar(colorPanel, colorAcento, 0.65)
+		if i < dias-t.periodo {
+			encendida = mezclar(colorPanel, colorAcento, 0.28)
+		}
+		if i == dias-1 {
+			encendida = mezclar(colorAcento, colorBlanco, 0.6)
+		}
+		for f := range t.filas {
+			c := mezclar(colorPanel, colorLinea, 0.6)
+			if f < encendidas {
+				c = encendida
+			}
+			suelo := alto - f*fila
+			celda := image.Rect(i*ancho/dias, suelo-fila+separacion, (i+1)*ancho/dias-entreDias, suelo)
+			draw.Draw(imagen, celda, image.NewUniform(c), image.Point{}, draw.Src)
+		}
 	}
-	l.sumar(azulado, 0.16*(1-relleno)*carril)
-	l.sumar(a.tono, brillo*(0.75*relleno+0.3*resplandor(distancia, a.grosor/2+4)))
+	return imagen
+}
 
-	cabeza := math.Hypot(x-a.cabezaX, y-a.cabezaY)
-	l.sumar(a.tono, 0.6*resplandor(cabeza, 9))
-	if a.laminas == 0 {
-		l.sumar(blanco, cobertura(3-cabeza, pixel))
-		return
+// ---- Animación de entrada ----
+
+// Porcentaje de un cupo: su cifra y su barra, que suben juntas.
+type indicador struct {
+	porcentaje float64
+	estimado   bool
+	cifra      *canvas.Text
+	barra      *medidor
+}
+
+var (
+	indicadores []*indicador // los de la ventana; vista() los renueva
+	tiras       []*tira
+	entrada     *fyne.Animation
+)
+
+// Los medidores suben desde cero hasta su valor y ahí se paran: después no se vuelve a dibujar nada.
+func animar() {
+	if entrada != nil {
+		entrada.Stop()
 	}
-	// En el arco de láminas la cabeza es una aguja que lo cruza.
-	lado := math.Abs(recorrido-a.lleno) * giro * radio
-	l.sumar(blanco, cobertura(1.3-lado, pixel)*cobertura(a.grosor/2+2-math.Abs(radio-a.radio), pixel))
+	entrada = fyne.NewAnimation(800*time.Millisecond, avanzar)
+	entrada.Curve = fyne.AnimationEaseOut
+	avanzar(0)
+	entrada.Start()
 }
 
-// Distancia de un punto a la línea central de un arco que llega hasta esa parte del recorrido.
-func distanciaArco(x, y, radio, recorrido, radioArco, hasta float64) float64 {
-	if recorrido >= 0 && recorrido <= hasta {
-		return math.Abs(radio - radioArco)
+func avanzar(avance float32) {
+	for _, i := range indicadores {
+		i.mostrar(float64(avance))
 	}
-	extremoX, extremoY := puntoArco(radioArco, max(0, min(recorrido, hasta)))
-	return math.Hypot(x-extremoX, y-extremoY)
-}
-
-func puntoArco(radio, recorrido float64) (x, y float64) {
-	seno, coseno := math.Sincos(recorrido * giro)
-	return -radio * seno, radio * coseno
-}
-
-// Luz que llega a esa distancia: 1 en el centro y casi nada a dos veces el alcance.
-func resplandor(distancia, alcance float64) float64 {
-	d := distancia / alcance
-	return math.Exp(-d * d)
-}
-
-// Parte de un píxel que queda dentro de una forma: así los bordes salen suaves.
-func cobertura(dentro, pixel float64) float64 {
-	return max(0, min(dentro/pixel+0.5, 1))
-}
-
-// Fondo de las dos ventanas: azul muy oscuro que se apaga hacia abajo.
-func conFondo(contenido fyne.CanvasObject) fyne.CanvasObject {
-	return container.NewStack(canvas.NewVerticalGradient(color.NRGBA{14, 23, 42, 255}, paleta[theme.ColorNameBackground]), contenido)
-}
-
-// ---- Ventana de detalle ----
-
-// Botón de un periodo; el elegido, con el borde y el fondo iluminados.
-func botonPeriodo(p plazo) fyne.CanvasObject {
-	boton := widget.NewButton(tr(p.nombre), func() { elegirPeriodo(p) })
-	boton.Importance = widget.LowImportance
-	if p != periodo {
-		return boton
-	}
-	resalte := canvas.NewRectangle(conAlfa(paleta[theme.ColorNamePrimary], 45))
-	resalte.CornerRadius = theme.InputRadiusSize()
-	resalte.StrokeColor = paleta[theme.ColorNamePrimary]
-	resalte.StrokeWidth = 1
-	return container.NewStack(resalte, boton)
-}
-
-// Panel con el borde fino en el que va cada tabla.
-func panel(contenido fyne.CanvasObject) fyne.CanvasObject {
-	fondo := canvas.NewRectangle(conAlfa(azulado, 14))
-	fondo.CornerRadius = 10 * escala
-	fondo.StrokeColor = conAlfa(azulado, 45)
-	fondo.StrokeWidth = 1
-	return container.NewStack(fondo, container.New(layout.NewCustomPaddedLayout(10*escala, 12*escala, 16*escala, 16*escala), contenido))
-}
-
-// Parte de arriba de cada pestaña: los controles y, a la derecha, el coste total de lo que se ve.
-func encabezado(controles fyne.CanvasObject, dolares float64) fyne.CanvasObject {
-	total := container.NewHBox(
-		container.NewCenter(texto(strings.ToUpper(tr("Total")), theme.Color(theme.ColorNamePlaceHolder), 11, false)),
-		texto(formatoCoste(dolares), theme.Color(theme.ColorNameForeground), 30, false))
-	return container.NewBorder(nil, nil, container.NewCenter(controles), total)
-}
-
-// Columnas de la tabla: la del nombre, más ancha, y las de números, iguales.
-type columnas struct{}
-
-func (columnas) MinSize(objetos []fyne.CanvasObject) fyne.Size {
-	return fyne.NewSize(0, objetos[0].MinSize().Height)
-}
-
-func (columnas) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {
-	ancho := tamano.Width * 0.74 / float32(len(objetos)-1)
-	objetos[0].Resize(fyne.NewSize(tamano.Width*0.26, tamano.Height))
-	for i, o := range objetos[1:] {
-		o.Move(fyne.NewPos(tamano.Width*0.26+ancho*float32(i), 0))
-		o.Resize(fyne.NewSize(ancho, tamano.Height))
+	for _, t := range tiras {
+		t.avance = float64(avance)
+		t.lienzo.Refresh()
 	}
 }
 
-// Raya bajo un modelo, iluminada según su parte del coste total.
-func barra(parte float64) fyne.CanvasObject {
-	claro := paleta[theme.ColorNamePrimary]
-	return container.New(proporcion{float32(parte)},
-		canvas.NewRectangle(theme.Color(theme.ColorNameSeparator)),
-		canvas.NewHorizontalGradient(conAlfa(claro, 30), claro),
-		canvas.NewCircle(color.White))
-}
-
-type proporcion struct {
-	parte float32
-}
-
-func (proporcion) MinSize(_ []fyne.CanvasObject) fyne.Size {
-	return fyne.NewSize(0, 5*escala)
-}
-
-func (p proporcion) Layout(objetos []fyne.CanvasObject, tamano fyne.Size) {
-	lleno := tamano.Width * p.parte
-	objetos[0].Resize(fyne.NewSize(tamano.Width, 1))
-	objetos[0].Move(fyne.NewPos(0, tamano.Height/2))
-	objetos[1].Resize(fyne.NewSize(lleno, 2*escala))
-	objetos[1].Move(fyne.NewPos(0, tamano.Height/2-1*escala))
-	if lleno >= tamano.Height {
-		objetos[2].Resize(fyne.NewSquareSize(tamano.Height))
-		objetos[2].Move(fyne.NewPos(lleno-tamano.Height, 0))
+// Redondea hacia arriba, como /usage. El color es el del nivel por el que va pasando.
+func (i *indicador) mostrar(avance float64) {
+	valor := math.Ceil(i.porcentaje * avance)
+	i.cifra.Text = fmt.Sprintf("%.0f", valor)
+	if i.estimado {
+		i.cifra.Text = "≈" + i.cifra.Text
 	}
+	i.cifra.Color = colorDe(valor)
+	i.cifra.Refresh()
+	i.barra.fraccion = i.porcentaje * avance / 100
+	i.barra.color = colorDe(valor)
+	i.barra.lienzo.Refresh()
 }
