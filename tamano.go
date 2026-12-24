@@ -14,8 +14,31 @@ var escala float32 = 1
 
 type tema struct{}
 
-func (tema) Color(nombre fyne.ThemeColorName, variante fyne.ThemeVariant) color.Color {
-	return theme.DefaultTheme().Color(nombre, variante)
+// Colores propios, casi negros con un punto de azul. Los que no están aquí son los oscuros de Fyne.
+var paleta = map[fyne.ThemeColorName]color.NRGBA{
+	theme.ColorNameBackground:          {6, 10, 18, 255},
+	theme.ColorNameForeground:          {232, 242, 255, 255},
+	theme.ColorNamePlaceHolder:         {160, 181, 210, 255},
+	theme.ColorNameDisabled:            {74, 92, 120, 255},
+	theme.ColorNamePrimary:             {48, 196, 255, 255},
+	theme.ColorNameForegroundOnPrimary: {4, 18, 30, 255},
+	theme.ColorNameButton:              {16, 26, 42, 255},
+	theme.ColorNameDisabledButton:      {12, 19, 31, 255},
+	theme.ColorNameHover:               {120, 180, 255, 28},
+	theme.ColorNamePressed:             {120, 180, 255, 56},
+	theme.ColorNameFocus:               {48, 196, 255, 60},
+	theme.ColorNameSeparator:           {28, 42, 64, 255},
+	theme.ColorNameOverlayBackground:   {12, 20, 34, 255},
+	theme.ColorNameMenuBackground:      {12, 20, 34, 255},
+	theme.ColorNameScrollBar:           {120, 165, 220, 110},
+}
+
+// Siempre oscuro, sea cual sea el tema del sistema.
+func (tema) Color(nombre fyne.ThemeColorName, _ fyne.ThemeVariant) color.Color {
+	if propio, ok := paleta[nombre]; ok {
+		return propio
+	}
+	return theme.DefaultTheme().Color(nombre, theme.VariantDark)
 }
 
 func (tema) Font(estilo fyne.TextStyle) fyne.Resource {

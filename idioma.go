@@ -34,6 +34,7 @@ var ingles = map[string]string{
 	"sin dato":              "no data",
 	"sin dato: abre /usage": "no data: open /usage",
 	"actualizado":           "updated",
+	"estimado desde":        "estimated since",
 	"reinicio":              "resets",
 	"Ver detalle":           "Details",
 	// Detalle

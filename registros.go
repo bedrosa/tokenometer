@@ -13,9 +13,10 @@ import (
 )
 
 type cupo struct {
-	porcentaje float64
-	reinicio   time.Time // cero si no hay dato
-	caducado   bool      // ya se reinició y se ha vuelto a usar: no se sabe el porcentaje
+	porcentaje  float64
+	reinicio    time.Time // cero si no hay dato
+	estimado    bool      // calculado con lo gastado desde la última consulta (cupo.go)
+	sinCalcular bool      // se ha usado desde el reinicio, pero aún no se sabe cuánto cuesta un punto
 }
 
 // Lo ya leído de cada fichero, para leer solo lo nuevo en cada pasada.
@@ -36,7 +37,6 @@ var (
 	claude5h, claudeSemanal, codex5h, codexSemanal cupo
 	fechaCupoClaude                                time.Time // cuándo lo consultó Claude Code
 	fechaCupoCodex                                 string    // marca de tiempo del evento que lo trae
-	ultimoUsoClaude                                string    // marca de tiempo de la última respuesta
 )
 
 // Solo se declaran los campos que se usan: el resto de la línea, incluido
@@ -105,7 +105,8 @@ type estadoClaude struct {
 
 type ventanaClaude struct {
 	Porcentaje float64 `json:"utilization"`
-	Reinicio   string  `json:"resets_at"` // fecha ISO; vacía si no hay ventana empezada
+	Preciso    float64 `json:"utilization_precise"` // con un decimal; falta en versiones antiguas
+	Reinicio   string  `json:"resets_at"`           // fecha ISO; vacía si no hay ventana empezada
 }
 
 // Se leen todos los registros si aún no hay historial guardado o si han cambiado los precios
@@ -122,11 +123,12 @@ func leerTodo() {
 	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)
 
 	datos, err := os.ReadFile(filepath.Join(carpetaUsuario, ".claude.json"))
+	ordenarGastosClaude()
 	var estado estadoClaude
 	if err == nil && json.Unmarshal(datos, &estado) == nil {
 		fechaCupoClaude = time.UnixMilli(estado.Cache.Consultado)
-		claude5h = cupoClaude(estado.Cache.Uso.CincoHoras, 5*time.Hour)
-		claudeSemanal = cupoClaude(estado.Cache.Uso.Semanal, 7*24*time.Hour)
+		claude5h = cupoClaude("claude5h", estado.Cache.Uso.CincoHoras, 5*time.Hour)
+		claudeSemanal = cupoClaude("claudeSemanal", estado.Cache.Uso.Semanal, 7*24*time.Hour)
 	}
 	guardarHistorial()
 	preferencias.SetString("precios", huellaPrecio)
@@ -196,10 +198,12 @@ func lineaDeClaude(linea []byte, _ *fichero) {
 		return
 	}
 	idsClaude[id] = true
-	ultimoUsoClaude = max(ultimoUsoClaude, l.Timestamp)
 	u := l.Message.Usage
 	unaHora := u.Escrituras.UnaHora
 	dolares := costeDolares(l.Message.Modelo, u.Entrada, u.CacheEscrita-unaHora, unaHora, u.CacheLeida, u.Salida)
+	if u.Entrada+u.CacheEscrita+u.CacheLeida+u.Salida > 0 { // los avisos de error van a cero
+		anotarGastoClaude(l.Timestamp, l.Message.Modelo, dolares)
+	}
 	anotar(clave{"claude", dia(l.Timestamp), l.Message.Modelo}, uso{u.Entrada, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
 }
 
@@ -249,22 +253,6 @@ func cupoCodex(v *ventanaCodex) cupo {
 		return cupo{}
 	}
 	return cupo{porcentaje: v.Porcentaje, reinicio: time.Unix(v.Reinicio, 0)}
-}
-
-// Claude Code solo guarda el cupo cuando lo consulta (en VS Code, al escribir /usage), no con cada uso.
-// Si la ventana guardada ya se reinició y después se ha usado Claude, el porcentaje no se sabe.
-// Si el último uso es más antiguo que la propia ventana, esa también ha terminado: vuelve a ser 0.
-func cupoClaude(v *ventanaClaude, duracion time.Duration) cupo {
-	if v == nil {
-		return cupo{}
-	}
-	reinicio, err := time.Parse(time.RFC3339, v.Reinicio)
-	if err != nil {
-		reinicio = fechaCupoClaude
-	}
-	ultimoUso, _ := time.Parse(time.RFC3339, ultimoUsoClaude)
-	caducado := ultimoUso.After(reinicio) && time.Since(ultimoUso) < duracion
-	return cupo{v.Porcentaje, reinicio, caducado}
 }
 
 // Día local de una marca de tiempo ISO, como "2006-01-02".
