@@ -75,7 +75,7 @@ var ingles = map[string]string{
 	"sáb":                      "Sat",
 	// Actualización
 	"No se pudo actualizar:":                                "Could not update:",
-	"Ya tienes la última versión (%s), crack!":              "You already have the latest version (%s), champ!",
+	"Ya tienes la última versión (%s).":                     "You already have the latest version (%s).",
 	"Buscando una versión nueva...":                         "Looking for a new version...",
 	"Descargando":                                           "Downloading",
 	"Instalando":                                            "Installing",

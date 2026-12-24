@@ -129,7 +129,7 @@ func actualizarPrograma() (string, bool, error) {
 		return "", false, err
 	}
 	if !esMasNueva(ultima.Version, version) {
-		return fmt.Sprintf(tr("Ya tienes la última versión (%s), crack!"), version), false, nil
+		return fmt.Sprintf(tr("Ya tienes la última versión (%s)."), version), false, nil
 	}
 
 	nombre := nombreEjecutable()
