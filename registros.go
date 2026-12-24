@@ -4,10 +4,13 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -23,10 +26,14 @@ type cupo struct {
 type fichero struct {
 	posicion int64
 	modelo   string // Codex: modelo de las peticiones que siguen
+	origen   string // para el historial, ver clave
 }
+
+const prefijoWSL = `\\wsl.localhost\`
 
 var (
 	carpetaUsuario, _ = os.UserHomeDir()
+	carpetas          = map[string][]string{} // las de cada herramienta, ver buscarCarpetas
 
 	ficheros = map[string]*fichero{}
 
@@ -37,6 +44,7 @@ var (
 	claude5h, claudeSemanal, codex5h, codexSemanal cupo
 	fechaCupoClaude                                time.Time // cuándo lo consultó Claude Code
 	fechaCupoCodex                                 string    // marca de tiempo del evento que lo trae
+	cupoDeTerminal                                 bool      // el de Claude viene de statusline.go
 )
 
 // Solo se declaran los campos que se usan: el resto de la línea, incluido
@@ -96,6 +104,7 @@ type ventanaCodex struct {
 type estadoClaude struct {
 	Cache struct {
 		Consultado int64 `json:"fetchedAtMs"`
+		Terminal   bool  `json:"terminal,omitempty"` // solo en el fichero de statusline.go
 		Uso        struct {
 			CincoHoras *ventanaClaude `json:"five_hour"`
 			Semanal    *ventanaClaude `json:"seven_day"`
@@ -109,30 +118,77 @@ type ventanaClaude struct {
 	Reinicio   string  `json:"resets_at"`           // fecha ISO; vacía si no hay ventana empezada
 }
 
-// Se leen todos los registros si aún no hay historial guardado o si han cambiado los precios
-// (para recalcular el coste de los días antiguos); si no, los ficheros cambiados desde 8 días antes
-// de la última lectura (la fecha del historial), para no perder el último cupo semanal de Codex.
 func leerTodo() {
-	var limite time.Time
-	preferencias := aplicacion.Preferences()
-	guardado, err := os.Stat(rutaHistorial())
-	if err == nil && len(historial) > 0 && preferencias.String("precios") == huellaPrecio {
-		limite = guardado.ModTime().AddDate(0, 0, -8)
+	empezado := time.Now()
+	perfiles := perfilesWSL()
+	carpetas["claude"] = buscarCarpetas(".claude", "CLAUDE_CONFIG_DIR", perfiles)
+	carpetas["codex"] = buscarCarpetas(".codex", "CODEX_HOME", perfiles)
+	for _, c := range carpetas["claude"] {
+		leerCarpeta(filepath.Join(c, "projects"), limiteLectura(c), lineaDeClaude)
 	}
-	leerCarpeta(filepath.Join(carpetaUsuario, ".claude", "projects"), limite, lineaDeClaude)
-	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "archived_sessions"), limite, lineaDeCodex)
-	leerCarpeta(filepath.Join(carpetaUsuario, ".codex", "sessions"), limite, lineaDeCodex)
-
-	datos, err := os.ReadFile(filepath.Join(carpetaUsuario, ".claude.json"))
+	for _, c := range carpetas["codex"] {
+		leerCarpeta(filepath.Join(c, "archived_sessions"), limiteLectura(c), lineaDeCodex)
+		leerCarpeta(filepath.Join(c, "sessions"), limiteLectura(c), lineaDeCodex)
+	}
 	ordenarGastosClaude()
-	var estado estadoClaude
-	if err == nil && json.Unmarshal(datos, &estado) == nil {
-		fechaCupoClaude = time.UnixMilli(estado.Cache.Consultado)
-		claude5h = cupoClaude("claude5h", estado.Cache.Uso.CincoHoras, 5*time.Hour)
-		claudeSemanal = cupoClaude("claudeSemanal", estado.Cache.Uso.Semanal, 7*24*time.Hour)
-	}
+	leerCupoClaude()
 	guardarHistorial()
-	preferencias.SetString("precios", huellaPrecio)
+	for _, c := range slices.Concat(carpetas["claude"], carpetas["codex"]) {
+		aplicacion.Preferences().SetString("leido "+c, fmt.Sprint(huellaPrecio, " ", empezado.Unix()))
+	}
+}
+
+// Carpetas de una herramienta que existen: la del usuario, o la que diga su variable de entorno, y las de WSL.
+func buscarCarpetas(nombre, variable string, perfiles []string) []string {
+	var existen []string
+	propia := cmp.Or(os.Getenv(variable), filepath.Join(carpetaUsuario, nombre))
+	if _, err := os.Stat(propia); err == nil {
+		existen = append(existen, propia)
+	}
+	for _, perfil := range perfiles {
+		// Un enlace a la carpeta de Windows no cuenta: es la misma.
+		info, err := os.Lstat(filepath.Join(perfil, nombre))
+		if err == nil && info.IsDir() {
+			existen = append(existen, filepath.Join(perfil, nombre))
+		}
+	}
+	return existen
+}
+
+// De una carpeta se leen todos los registros la primera vez y cuando cambian los precios (para recalcular
+// el coste de los días antiguos); si no, los ficheros cambiados desde 8 días antes de su última lectura,
+// para no perder el último cupo semanal de Codex.
+func limiteLectura(carpeta string) time.Time {
+	var huella string
+	var leida int64
+	fmt.Sscan(aplicacion.Preferences().String("leido "+carpeta), &huella, &leida)
+	if len(historial) == 0 || huella != huellaPrecio {
+		return time.Time{}
+	}
+	return time.Unix(leida, 0).AddDate(0, 0, -8)
+}
+
+// El cupo de la consulta más reciente. El fichero está junto a la carpeta .claude (~/.claude.json)
+// o, si se ha cambiado de sitio con CLAUDE_CONFIG_DIR, dentro de ella. También vale el de statusline.go.
+func leerCupoClaude() {
+	rutas := []string{rutaCupoExacto()}
+	for _, c := range carpetas["claude"] {
+		rutas = append(rutas, c+".json", filepath.Join(c, ".claude.json"))
+	}
+	var reciente estadoClaude
+	for _, ruta := range rutas {
+		var estado estadoClaude
+		datos, err := os.ReadFile(ruta)
+		if err == nil && json.Unmarshal(datos, &estado) == nil && estado.Cache.Consultado > reciente.Cache.Consultado {
+			reciente = estado
+		}
+	}
+	if reciente.Cache.Consultado > 0 {
+		fechaCupoClaude = time.UnixMilli(reciente.Cache.Consultado)
+		cupoDeTerminal = reciente.Cache.Terminal
+		claude5h = cupoClaude("claude5h", reciente.Cache.Uso.CincoHoras, 5*time.Hour)
+		claudeSemanal = cupoClaude("claudeSemanal", reciente.Cache.Uso.Semanal, 7*24*time.Hour)
+	}
 }
 
 func leerCarpeta(carpeta string, limite time.Time, procesar func([]byte, *fichero)) {
@@ -164,6 +220,9 @@ func leerFichero(ruta string, procesar func([]byte, *fichero)) {
 	estado := ficheros[ruta]
 	if estado == nil {
 		estado = &fichero{}
+		if strings.HasPrefix(ruta, prefijoWSL) {
+			estado.origen, _, _ = strings.Cut(ruta, `\.`) // hasta la carpeta .claude o .codex
+		}
 		ficheros[ruta] = estado
 	}
 
@@ -185,7 +244,7 @@ func leerFichero(ruta string, procesar func([]byte, *fichero)) {
 	}
 }
 
-func lineaDeClaude(linea []byte, _ *fichero) {
+func lineaDeClaude(linea []byte, estado *fichero) {
 	if !bytes.Contains(linea, []byte(`"usage"`)) {
 		return
 	}
@@ -205,7 +264,7 @@ func lineaDeClaude(linea []byte, _ *fichero) {
 	if u.Entrada+u.CacheEscrita+u.CacheLeida+u.Salida > 0 { // los avisos de error van a cero
 		anotarGastoClaude(l.Timestamp, l.Message.Modelo, dolares)
 	}
-	anotar(clave{"claude", dia(l.Timestamp), l.Message.Modelo}, uso{u.Entrada, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
+	anotar(clave{"claude", dia(l.Timestamp), l.Message.Modelo, estado.origen}, uso{u.Entrada, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
 }
 
 func lineaDeCodex(linea []byte, estado *fichero) {
@@ -246,7 +305,7 @@ func lineaDeCodex(linea []byte, estado *fichero) {
 	u := info.Ultimo
 	sinCache := u.Entrada - u.CacheLeida - u.CacheEscrita
 	dolares := costeDolares(estado.modelo, sinCache, u.CacheEscrita, 0, u.CacheLeida, u.Salida)
-	anotar(clave{"codex", dia(l.Timestamp), estado.modelo}, uso{sinCache, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
+	anotar(clave{"codex", dia(l.Timestamp), estado.modelo, estado.origen}, uso{sinCache, u.CacheEscrita, u.CacheLeida, u.Salida, dolares})
 }
 
 func cupoCodex(v *ventanaCodex) cupo {
@@ -262,8 +321,7 @@ func dia(marca string) string {
 	return t.Local().Format(formatoDia)
 }
 
-// Una herramienta está instalada si existe su carpeta en el perfil del usuario (.claude o .codex).
-func instalado(carpeta string) bool {
-	_, err := os.Stat(filepath.Join(carpetaUsuario, carpeta))
-	return err == nil
+// Una herramienta está instalada si existe alguna de sus carpetas.
+func instalado(herramienta string) bool {
+	return len(carpetas[herramienta]) > 0
 }

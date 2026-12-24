@@ -85,10 +85,10 @@ func pintarModelos() {
 	}
 
 	objetos := []fyne.CanvasObject{selector}
-	if instalado(".claude") {
+	if instalado("claude") {
 		objetos = append(objetos, hueco(8), tablaModelos("claude", "Claude"))
 	}
-	if instalado(".codex") {
+	if instalado("codex") {
 		objetos = append(objetos, hueco(8), tablaModelos("codex", "Codex"))
 	}
 	contenidoModelos.Objects = objetos

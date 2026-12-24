@@ -10,16 +10,17 @@ import (
 // inglés cuando ese es el idioma elegido.
 var ingles = map[string]string{
 	// Menú
-	"Iniciar con el sistema": "Start with the system",
-	"Idioma":                 "Language",
-	"Tamaño":                 "Size",
-	"Pequeño":                "Small",
-	"Normal":                 "Normal",
-	"Grande":                 "Large",
-	"Muy grande":             "Extra large",
-	"Versión":                "Version",
-	"Buscar actualización":   "Check for updates",
-	"Salir":                  "Quit",
+	"Iniciar con el sistema":  "Start with the system",
+	"Idioma":                  "Language",
+	"Tamaño":                  "Size",
+	"Pequeño":                 "Small",
+	"Normal":                  "Normal",
+	"Grande":                  "Large",
+	"Muy grande":              "Extra large",
+	"Versión":                 "Version",
+	"Buscar actualización":    "Check for updates",
+	"Salir":                   "Quit",
+	"Avisar al 90 % del cupo": "Alert at 90% of quota",
 	// Ventana
 	"No se ha encontrado Claude Code ni Codex en este equipo.": "Neither Claude Code nor Codex was found on this computer.",
 	"14 días":               "14 days",

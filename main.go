@@ -37,6 +37,10 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--statusline" {
+		barraDeEstado()
+		return
+	}
 	borrarVersionVieja()
 	os.Setenv("FYNE_SCALE", "0.77")              // ventana algo más pequeña que el tamaño estándar de Fyne
 	aplicacion = app.NewWithID("tokens-monitor") // primer nombre del programa: ahí están las preferencias y el historial
@@ -99,6 +103,7 @@ func alArrancar() {
 	cargarHistorial()
 	leerTodo()
 	revisarCambio()
+	vigilar()
 }
 
 func actualizar() {
@@ -123,6 +128,8 @@ func construirMenu() {
 	espanol.Checked = idioma == "es"
 	english := fyne.NewMenuItem("English", elegirIngles)
 	english.Checked = idioma == "en"
+	avisos := fyne.NewMenuItem(tr("Avisar al 90 % del cupo"), alternarAvisos)
+	avisos.Checked = avisosActivados()
 	idiomas := fyne.NewMenuItem(tr("Idioma"), nil)
 	idiomas.ChildMenu = fyne.NewMenu("", espanol, english)
 	tamano := fyne.NewMenuItem(tr("Tamaño"), nil)
@@ -138,6 +145,7 @@ func construirMenu() {
 
 	bandeja.SetSystemTrayMenu(fyne.NewMenu("TokenSlop",
 		inicio,
+		avisos,
 		idiomas,
 		tamano,
 		fyne.NewMenuItemSeparator(),
@@ -158,10 +166,10 @@ func alternarInicio() {
 func vista(cupos [4]cupo) fyne.CanvasObject {
 	indicadores, tiras = nil, nil
 	paneles := pila(6, cabecera())
-	if instalado(".claude") {
+	if instalado("claude") {
 		paneles.Add(panelHerramienta("Claude", "claude", fechaCupoClaude, cupos[0], cupos[1]))
 	}
-	if instalado(".codex") {
+	if instalado("codex") {
 		fecha, _ := time.Parse(time.RFC3339, fechaCupoCodex)
 		paneles.Add(panelHerramienta("Codex", "codex", fecha, cupos[2], cupos[3]))
 	}

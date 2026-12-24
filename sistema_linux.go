@@ -69,3 +69,6 @@ func cambiarInicio(activar bool) {
 	os.MkdirAll(filepath.Dir(ficheroInicio), 0755)
 	os.WriteFile(ficheroInicio, []byte(entrada), 0644)
 }
+
+// WSL solo existe en Windows.
+func perfilesWSL() []string { return nil }

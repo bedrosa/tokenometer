@@ -97,6 +97,9 @@ func inicioCincoHoras(reinicio time.Time) time.Time {
 func costePunto(nombre string, leido float64, reinicio time.Time, duracion time.Duration) float64 {
 	p := aplicacion.Preferences()
 	punto := p.Float(nombre + ".punto")
+	if cupoDeTerminal {
+		return punto // llega con cada respuesta: subidas demasiado pequeñas para medir
+	}
 	desde, anterior := reinicio.Add(-duracion), 0.0
 	if p.Float(nombre+".reinicio") == float64(reinicio.Unix()) {
 		desde, anterior = time.UnixMilli(int64(p.Float(nombre+".consulta"))), p.Float(nombre+".leido")

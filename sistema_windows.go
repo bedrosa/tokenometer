@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"syscall"
+	"time"
 	"unsafe"
 
 	"fyne.io/fyne/v2/driver"
@@ -77,6 +82,31 @@ func colocar(contexto any) {
 	}
 	procSetWindowPos.Call(hwnd, ^uintptr(0), uintptr(x), uintptr(y), 0, 0, 0x0001|0x0040) // HWND_TOPMOST, SWP_NOSIZE|SWP_SHOWWINDOW
 	procSetForeground.Call(hwnd)
+}
+
+// Carpetas de usuario dentro de WSL. Solo en las distribuciones que ya están en marcha:
+// leer las demás las arrancaría.
+func perfilesWSL() []string {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Lxss`, registry.QUERY_VALUE)
+	if err != nil {
+		return nil // sin WSL
+	}
+	k.Close()
+	plazo, cancelar := context.WithTimeout(context.Background(), 3*time.Second) // por si WSL no responde
+	defer cancelar()
+	orden := exec.CommandContext(plazo, "wsl.exe", "--list", "--running", "--quiet")
+	orden.Env = append(os.Environ(), "WSL_UTF8=1")
+	orden.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	salida, err := orden.Output()
+	if err != nil {
+		return nil // ninguna en marcha
+	}
+	var perfiles []string
+	for _, distribucion := range strings.Split(strings.TrimSpace(string(salida)), "\n") {
+		hallados, _ := filepath.Glob(prefijoWSL + strings.TrimSpace(distribucion) + `\home\*`)
+		perfiles = append(perfiles, hallados...)
+	}
+	return perfiles
 }
 
 // Arranque con Windows: valor en HKCU\...\Run.

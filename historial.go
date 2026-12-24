@@ -24,6 +24,7 @@ type clave struct {
 	Herramienta string // "claude" o "codex"
 	Dia         string // día local, "2006-01-02"
 	Modelo      string
+	Origen      string `json:",omitempty"` // la carpeta, si es de WSL: cada una se suma aparte
 }
 
 // Una línea del fichero de historial.
@@ -116,7 +117,8 @@ func usoDelDia(dia string) map[clave]uso {
 	delDia := map[clave]uso{}
 	for k, u := range historial {
 		if k.Dia == dia {
-			delDia[k] = u
+			k.Origen = ""
+			delDia[k] = delDia[k].mas(u)
 		}
 	}
 	return delDia
